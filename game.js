@@ -18,7 +18,7 @@
     parcel: document.querySelector("#parcel-name"), hint: document.querySelector("#mission-hint"), pickupCheck: document.querySelector("#pickup-check"),
     dropCheck: document.querySelector("#drop-check"), batteryText: document.querySelector("#battery-text"), batteryBar: document.querySelector("#battery-bar"),
     speed: document.querySelector("#speed"), timer: document.querySelector("#timer"), timerBar: document.querySelector("#timer-bar"),
-    delivered: document.querySelector("#delivered"), earnings: document.querySelector("#earnings"), toast: document.querySelector("#toast"),
+    delivered: document.querySelector("#delivered"), earnings: document.querySelector("#earnings"), score: document.querySelector("#score"), toast: document.querySelector("#toast"),
     end: document.querySelector("#end-screen"), endStamp: document.querySelector("#end-stamp"), endTitle: document.querySelector("#end-title"),
     endCopy: document.querySelector("#end-copy"), pause: document.querySelector("#pause-button"), boostControl: document.querySelector("#boost-control"),
     zoomLevel: document.querySelector("#zoom-level"), sound: document.querySelector("#sound-button"),
@@ -71,7 +71,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, score: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -197,11 +197,13 @@
       state.carrying = false;
       state.delivered += 1;
       state.earnings += 35 + Math.max(0, Math.round(state.time / 3));
+      const points = 250 + Math.ceil(state.time) * 10;
+      state.score += points;
       state.battery = Math.min(100, state.battery + 24);
       ui.delivered.textContent = String(state.delivered);
       updateDestinationCount();
       ui.dropCheck.classList.add("complete");
-      showToast("DELIVERED · +$" + (35 + Math.max(0, Math.round(state.time / 3))) + " · BATTERY +24%");
+      showToast(`DELIVERED · +${points} PTS`);
       playTone(660, .14);
       playTone(880, .2, .12);
       for (let count = 0; count < 18; count++) addParticle(state.x, state.y, count % 2 ? "#e36142" : "#d6e879");
@@ -221,7 +223,7 @@
     ui.end.hidden = false;
     ui.endStamp.textContent = won ? "LEVEL 02 COMPLETE" : `LEVEL 0${state.level} ENDED`;
     ui.endTitle.textContent = won ? "Skyline secured." : "Good run, Pilot.";
-    ui.endCopy.textContent = won ? `Six parcels home. You earned $${state.earnings}.` : `You delivered ${state.delivered} of 3 parcels this level and earned $${state.earnings}.`;
+    ui.endCopy.textContent = won ? `Six parcels home. ${state.score} points · $${state.earnings} earned.` : `You delivered ${state.delivered} of 3 this level. ${state.score} points · $${state.earnings} earned.`;
     ui.restart.textContent = won ? "FLY THE CITY AGAIN ↗" : "RESTART LEVEL 1 ↗";
     ui.state.textContent = won ? "SHIFT COMPLETE" : "FLIGHT WINDOW CLOSED";
     ui.pause.disabled = true;
@@ -261,6 +263,7 @@
     if (state.collisionCooldown > 0) return;
     state.collisionCooldown = .55;
     state.battery = Math.max(0, state.battery - 2.5);
+    state.score = Math.max(0, state.score - 25);
     showToast("STATIC OBSTACLE · STEER AROUND");
     for (let count = 0; count < 5; count++) addParticle(state.x, state.y, "#f09a72");
   }
@@ -270,7 +273,11 @@
     state.elapsed += delta;
     state.collisionCooldown = Math.max(0, state.collisionCooldown - delta);
     state.time = Math.max(0, state.time - delta);
-    if (state.time <= 0) { finish(false); return; }
+    if (state.time <= 0) {
+      updateTelemetry(Math.hypot(state.vx, state.vy));
+      finish(false);
+      return;
+    }
     const boost = (keys.has("shift") || heldPointers.has("boost")) && state.battery > 1;
     let ax = (keys.has("arrowright") || keys.has("d") || heldPointers.has("right") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") || heldPointers.has("left") ? 1 : 0);
     let ay = (keys.has("arrowdown") || keys.has("s") || heldPointers.has("down") ? 1 : 0) - (keys.has("arrowup") || keys.has("w") || heldPointers.has("up") ? 1 : 0);
@@ -320,8 +327,11 @@
     ui.batteryBar.classList.toggle("low", state.battery < 24);
     const seconds = Math.ceil(state.time);
     ui.timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-    ui.timer.style.color = state.time < 20 ? "#c54f36" : "";
+    ui.timer.classList.toggle("timer-warning", state.time <= 20);
+    ui.timer.classList.toggle("timer-critical", state.time <= 10);
     ui.timerBar.style.width = `${Math.max(0, state.time / 90 * 100)}%`;
+    ui.timerBar.classList.toggle("urgent", state.time <= 20);
+    ui.score.textContent = String(state.score).padStart(5, "0");
     ui.earnings.textContent = String(state.earnings).padStart(3, "0");
     if (!state.ended && distanceTo(target) < 52) ui.state.textContent = state.carrying ? "LANDING ZONE · PRESS E" : "PICKUP ZONE · PRESS E";
     else if (!state.ended && !state.paused) ui.state.textContent = state.carrying ? "EN ROUTE TO RECIPIENT" : "READY FOR DISPATCH";
