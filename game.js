@@ -18,6 +18,7 @@
     parcel: document.querySelector("#parcel-name"), hint: document.querySelector("#mission-hint"), pickupCheck: document.querySelector("#pickup-check"),
     dropCheck: document.querySelector("#drop-check"), batteryText: document.querySelector("#battery-text"), batteryBar: document.querySelector("#battery-bar"),
     speed: document.querySelector("#speed"), timer: document.querySelector("#timer"), timerBar: document.querySelector("#timer-bar"),
+    healthText: document.querySelector("#health-text"), healthBar: document.querySelector("#health-bar"), canvasFrame: document.querySelector(".canvas-frame"),
     delivered: document.querySelector("#delivered"), earnings: document.querySelector("#earnings"), score: document.querySelector("#score"), toast: document.querySelector("#toast"),
     end: document.querySelector("#end-screen"), endStamp: document.querySelector("#end-stamp"), endTitle: document.querySelector("#end-title"),
     endCopy: document.querySelector("#end-copy"), pause: document.querySelector("#pause-button"), boostControl: document.querySelector("#boost-control"),
@@ -71,7 +72,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, score: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, score: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -199,11 +200,13 @@
       state.earnings += 35 + Math.max(0, Math.round(state.time / 3));
       const points = 250 + Math.ceil(state.time) * 10;
       state.score += points;
+      const healthRepair = Math.min(12, 100 - state.health);
+      state.health += healthRepair;
       state.battery = Math.min(100, state.battery + 24);
       ui.delivered.textContent = String(state.delivered);
       updateDestinationCount();
       ui.dropCheck.classList.add("complete");
-      showToast(`DELIVERED · +${points} PTS`);
+      showToast(`DELIVERED · +${points} PTS · HULL +${healthRepair}%`);
       playTone(660, .14);
       playTone(880, .2, .12);
       for (let count = 0; count < 18; count++) addParticle(state.x, state.y, count % 2 ? "#e36142" : "#d6e879");
@@ -218,11 +221,11 @@
     updateHint();
   }
 
-  function finish(won) {
+  function finish(won, reason = "time") {
     state.ended = true;
     ui.end.hidden = false;
-    ui.endStamp.textContent = won ? "LEVEL 02 COMPLETE" : `LEVEL 0${state.level} ENDED`;
-    ui.endTitle.textContent = won ? "Skyline secured." : "Good run, Pilot.";
+    ui.endStamp.textContent = won ? "LEVEL 02 COMPLETE" : reason === "damage" ? "AIRCRAFT DOWN" : `LEVEL 0${state.level} ENDED`;
+    ui.endTitle.textContent = won ? "Skyline secured." : reason === "damage" ? "Hull compromised." : "Time's up, Pilot.";
     ui.endCopy.textContent = won ? `Six parcels home. ${state.score} points · $${state.earnings} earned.` : `You delivered ${state.delivered} of 3 this level. ${state.score} points · $${state.earnings} earned.`;
     ui.restart.textContent = won ? "FLY THE CITY AGAIN ↗" : "RESTART LEVEL 1 ↗";
     ui.state.textContent = won ? "SHIFT COMPLETE" : "FLIGHT WINDOW CLOSED";
@@ -263,13 +266,25 @@
     if (state.collisionCooldown > 0) return;
     state.collisionCooldown = .55;
     state.battery = Math.max(0, state.battery - 2.5);
+    state.health = Math.max(0, state.health - 12);
+    state.damageFlash = .32;
     state.score = Math.max(0, state.score - 25);
-    showToast("STATIC OBSTACLE · STEER AROUND");
+    ui.canvasFrame.classList.remove("damage-hit");
+    void ui.canvasFrame.offsetWidth;
+    ui.canvasFrame.classList.add("damage-hit");
+    window.setTimeout(() => ui.canvasFrame.classList.remove("damage-hit"), 230);
+    showToast(`IMPACT · HULL ${Math.ceil(state.health)}% · SCORE -25`);
     for (let count = 0; count < 5; count++) addParticle(state.x, state.y, "#f09a72");
+    if (state.health <= 0) {
+      updateTelemetry(Math.hypot(state.vx, state.vy));
+      finish(false, "damage");
+    }
   }
 
   function update(delta) {
-    if (!state.started || state.paused || state.ended) return;
+    if (!state.started || state.ended) return;
+    state.damageFlash = Math.max(0, state.damageFlash - delta);
+    if (state.paused) return;
     state.elapsed += delta;
     state.collisionCooldown = Math.max(0, state.collisionCooldown - delta);
     state.time = Math.max(0, state.time - delta);
@@ -292,10 +307,10 @@
     const speed = Math.hypot(state.vx, state.vy);
     if (speed > maxSpeed) { state.vx = state.vx / speed * maxSpeed; state.vy = state.vy / speed * maxSpeed; }
     const nextX = state.x + state.vx * delta;
-    if (collides(nextX, state.y)) { state.vx *= -.22; reportCollision(); }
+    if (collides(nextX, state.y)) { state.vx *= -.22; reportCollision(); if (state.ended) return; }
     else state.x = nextX;
     const nextY = state.y + state.vy * delta;
-    if (collides(state.x, nextY)) { state.vy *= -.22; reportCollision(); }
+    if (collides(state.x, nextY)) { state.vy *= -.22; reportCollision(); if (state.ended) return; }
     else state.y = nextY;
     const currentSpeed = Math.hypot(state.vx, state.vy);
     if (currentSpeed > 8) state.heading = (Math.atan2(state.vy, state.vx) * 180 / Math.PI + 90 + 360) % 360;
@@ -325,6 +340,10 @@
     ui.batteryText.textContent = `${Math.ceil(state.battery)}%`;
     ui.batteryBar.style.width = `${state.battery}%`;
     ui.batteryBar.classList.toggle("low", state.battery < 24);
+    ui.healthText.textContent = `${Math.ceil(state.health)}%`;
+    ui.healthBar.style.width = `${state.health}%`;
+    ui.healthBar.classList.toggle("damaged", state.health <= 60);
+    ui.healthBar.classList.toggle("critical", state.health <= 30);
     const seconds = Math.ceil(state.time);
     ui.timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
     ui.timer.classList.toggle("timer-warning", state.time <= 20);
@@ -368,6 +387,10 @@
       context.font = "500 18px 'DM Mono', monospace";
       context.textAlign = "center";
       context.fillText("FLIGHT PAUSED", world.width / 2, world.height / 2);
+    }
+    if (state.damageFlash > 0) {
+      context.fillStyle = `rgba(227, 97, 66, ${.1 * state.damageFlash / .32})`;
+      context.fillRect(0, 0, world.width, world.height);
     }
   }
 
@@ -670,6 +693,7 @@
 
   function drawDrone() {
     context.save();
+    if (state.damageFlash > 0 && Math.floor(performance.now() / 55) % 2 === 0) context.globalAlpha = .35;
     context.translate(state.x, state.y);
     context.rotate(state.heading * Math.PI / 180);
     context.fillStyle = "#020c0da8";

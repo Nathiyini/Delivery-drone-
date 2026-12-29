@@ -46,6 +46,8 @@ button { font: inherit; }
 .flight-state { padding-top: 2px; color: #6f7d75; font-size: 9px; }
 .state-pip { width: 6px; height: 6px; margin-right: 5px; }
 .canvas-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 960 / 620; background: #d7e5cd; border: 1px solid #c5d3c4; box-shadow: 0 8px 26px #324b3610; }
+.canvas-frame.damage-hit { animation: damage-jolt .23s ease-out; }
+@keyframes damage-jolt { 20% { transform: translateX(-3px); } 45% { transform: translateX(3px); } 70% { transform: translateX(-2px); } }
 canvas { display: block; width: 100%; height: 100%; }
 .map-coordinate { position: absolute; z-index: 1; bottom: 11px; color: #d6e7dc; font-size: 8px; text-shadow: 0 1px 3px #102426; pointer-events: none; }
 .coordinate-nw { top: 12px; bottom: auto; left: 13px; }
@@ -106,6 +108,13 @@ canvas { display: block; width: 100%; height: 100%; }
 .battery-track, .timer-track { height: 4px; background: #e3e8df; }
 .battery-track span { display: block; width: 100%; height: 100%; background: #77aa69; transition: width .2s, background .2s; }
 .battery-track span.low { background: #e36142; }
+.health-row { padding-bottom: 11px; }
+.health-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.health-label strong { color: #4a7565; font: 10px var(--mono); }
+.health-track { height: 4px; background: #e3e8df; }
+.health-track span { display: block; width: 100%; height: 100%; background: #50a68b; transition: width .2s, background .2s; }
+.health-track span.damaged { background: #df9c50; }
+.health-track span.critical { background: #e36142; }
 .telemetry-bottom { display: flex; padding: 1px 0 13px; }
 .telemetry-bottom > div { flex: 1; }
 .telemetry-bottom strong { font: 500 10px var(--mono); }
