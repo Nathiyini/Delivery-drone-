@@ -88,7 +88,7 @@
   const levelTwoCoins = [[234, 300], [671, 345], [234, 381]];
   const levelThreeCoins = [[234, 300], [234, 381], [925, 300]];
   const powerUpSpots = [
-    { type: "speed", position: [300, 340], tone: "#f2c65d" },
+    { type: "speed", position: [200, 340], tone: "#f2c65d" },
     { type: "shield", position: [720, 360], tone: "#8ce9cf" }
   ];
   const houseColors = ["#e6bb86", "#e4d7ac", "#c9d9c1"];
