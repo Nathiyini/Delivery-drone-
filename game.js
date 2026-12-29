@@ -19,6 +19,7 @@
     dropCheck: document.querySelector("#drop-check"), batteryText: document.querySelector("#battery-text"), batteryBar: document.querySelector("#battery-bar"),
     speed: document.querySelector("#speed"), timer: document.querySelector("#timer"), timerBar: document.querySelector("#timer-bar"),
     healthText: document.querySelector("#health-text"), healthBar: document.querySelector("#health-bar"), canvasFrame: document.querySelector(".canvas-frame"),
+    windArrow: document.querySelector("#wind-arrow"), windSpeed: document.querySelector("#wind-speed"),
     delivered: document.querySelector("#delivered"), earnings: document.querySelector("#earnings"), score: document.querySelector("#score"), toast: document.querySelector("#toast"),
     end: document.querySelector("#end-screen"), endStamp: document.querySelector("#end-stamp"), endTitle: document.querySelector("#end-title"),
     endCopy: document.querySelector("#end-copy"), pause: document.querySelector("#pause-button"), boostControl: document.querySelector("#boost-control"),
@@ -77,6 +78,11 @@
     { axis: "y", fixed: 464, min: 228, max: 339, speed: 35, phase: 49, radius: 12, tone: "#8ce9cf" },
     { axis: "x", fixed: 381, min: 286, max: 414, speed: 25, phase: 83, radius: 12, tone: "#d7e879" }
   ];
+  const birdRoutes = [
+    { axis: "x", fixed: 217, min: 268, max: 897, speed: 35, phase: 195, radius: 8, tone: "#e4e6d4" },
+    { axis: "x", fixed: 357, min: 250, max: 640, speed: 25, phase: 40, radius: 8, tone: "#d5e6db" },
+    { axis: "y", fixed: 234, min: 230, max: 352, speed: 28, phase: 65, radius: 8, tone: "#f0d69b" }
+  ];
   const levelOneCoins = [[234, 300], [464, 245], [671, 345]];
   const levelTwoCoins = [[234, 300], [671, 345], [234, 381]];
   const levelThreeCoins = [[234, 300], [234, 381], [925, 300]];
@@ -88,7 +94,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, score: 0, coinsCollected: [false, false, false], orderIndex: 0, carrying: false, paused: false, ended: false, levelComplete: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, time: 90, elapsed: 0, level: 1, windAngle: Math.PI / 4, windSpeed: 8, delivered: 0, earnings: 0, score: 0, coinsCollected: [false, false, false], orderIndex: 0, carrying: false, paused: false, ended: false, levelComplete: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -183,6 +189,29 @@
         tone: route.tone
       };
     });
+  }
+
+  function birdPositions() {
+    return birdRoutes.map((route) => {
+      const span = route.max - route.min;
+      const cycle = (state.elapsed * route.speed + route.phase) % (span * 2);
+      const movingForward = cycle <= span;
+      const offset = movingForward ? cycle : span * 2 - cycle;
+      return {
+        x: route.axis === "x" ? route.min + offset : route.fixed,
+        y: route.axis === "y" ? route.min + offset : route.fixed,
+        angle: route.axis === "x" ? movingForward ? 0 : Math.PI : movingForward ? Math.PI / 2 : -Math.PI / 2,
+        radius: route.radius,
+        tone: route.tone
+      };
+    });
+  }
+
+  function windArrowFor(angle) {
+    const arrows = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+    const circle = Math.PI * 2;
+    const normalized = (angle % circle + circle) % circle;
+    return arrows[Math.round(normalized / (Math.PI / 4)) % arrows.length];
   }
 
   function updateHint() {
@@ -323,8 +352,9 @@
       return Math.hypot(x - closestX, y - closestY) < radius;
     });
     return hitsBuilding
-      || staticObstacles.some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius)
-      || movingObstaclePositions().some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius);
+      || staticObstaclesForLevel().some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius)
+      || movingObstaclePositions().some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius)
+      || birdPositions().some((bird) => Math.hypot(x - bird.x, y - bird.y) < radius + bird.radius);
   }
 
   function reportCollision() {
@@ -351,6 +381,8 @@
     state.damageFlash = Math.max(0, state.damageFlash - delta);
     if (state.paused) return;
     state.elapsed += delta;
+    state.windAngle = .35 + Math.sin(state.elapsed * .08) * .55 + Math.sin(state.elapsed * .031) * .12;
+    state.windSpeed = Math.round(8 + Math.sin(state.elapsed * .16) * 4);
     state.collisionCooldown = Math.max(0, state.collisionCooldown - delta);
     state.time = Math.max(0, state.time - delta);
     if (state.time <= 0) {
@@ -365,6 +397,9 @@
     const acceleration = boost ? 560 : 350;
     state.vx += ax * acceleration * delta;
     state.vy += ay * acceleration * delta;
+    const windForce = state.windSpeed * 1.6;
+    state.vx += Math.cos(state.windAngle) * windForce * delta;
+    state.vy += Math.sin(state.windAngle) * windForce * delta;
     const friction = Math.pow(.925, delta * 60);
     state.vx *= friction;
     state.vy *= friction;
@@ -423,6 +458,8 @@
     ui.healthBar.style.width = `${state.health}%`;
     ui.healthBar.classList.toggle("damaged", state.health <= 60);
     ui.healthBar.classList.toggle("critical", state.health <= 30);
+    ui.windArrow.textContent = windArrowFor(state.windAngle);
+    ui.windSpeed.textContent = String(state.windSpeed).padStart(2, "0");
     const seconds = Math.ceil(state.time);
     ui.timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
     ui.timer.classList.toggle("timer-warning", state.time <= 20);
@@ -458,6 +495,8 @@
     drawBuildings();
     drawTrees();
     drawParticles();
+    drawWindEffects();
+    drawBirds();
     drawDrone();
     context.restore();
     if (state.paused) {
@@ -610,6 +649,47 @@
       context.fillStyle = "#f5e9c2";
       context.font = "6px 'DM Mono', monospace";
       context.fillText("+100", 0, 20);
+      context.restore();
+    });
+  }
+
+  function drawWindEffects() {
+    const directionX = Math.cos(state.windAngle);
+    const directionY = Math.sin(state.windAngle);
+    context.save();
+    context.lineWidth = 1;
+    for (let index = 0; index < 18; index++) {
+      const drift = (state.elapsed * (18 + index % 4 * 7) + index * 19) % 180;
+      const x = ((index * 173 + directionX * drift) % world.width + world.width) % world.width;
+      const y = ((index * 97 + directionY * drift) % world.height + world.height) % world.height;
+      context.globalAlpha = .12 + (index % 3) * .025;
+      context.strokeStyle = index % 4 === 0 ? "#d7e879" : "#8ce9cf";
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x + directionX * 13, y + directionY * 13);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawBirds() {
+    birdPositions().forEach((bird, index) => {
+      const flap = Math.sin(state.elapsed * 9 + index * 1.7) * 4;
+      context.save();
+      context.translate(bird.x, bird.y);
+      context.rotate(bird.angle);
+      context.strokeStyle = bird.tone;
+      context.lineWidth = 2;
+      context.lineCap = "round";
+      context.beginPath();
+      context.moveTo(-10, 1);
+      context.quadraticCurveTo(-5, -4 - flap, 0, 0);
+      context.quadraticCurveTo(5, -4 - flap, 10, 1);
+      context.stroke();
+      context.fillStyle = "#172a2c";
+      context.beginPath(); context.ellipse(0, 0, 3.5, 2, 0, 0, Math.PI * 2); context.fill();
+      context.fillStyle = bird.tone;
+      context.beginPath(); context.arc(0, 0, 1.5, 0, Math.PI * 2); context.fill();
       context.restore();
     });
   }
