@@ -20,6 +20,7 @@
     speed: document.querySelector("#speed"), timer: document.querySelector("#timer"), timerBar: document.querySelector("#timer-bar"),
     healthText: document.querySelector("#health-text"), healthBar: document.querySelector("#health-bar"), canvasFrame: document.querySelector(".canvas-frame"),
     speedStatus: document.querySelector("#speed-status"), shieldStatus: document.querySelector("#shield-status"),
+    checkpointStatus: document.querySelector("#checkpoint-status"),
     windArrow: document.querySelector("#wind-arrow"), windSpeed: document.querySelector("#wind-speed"),
     delivered: document.querySelector("#delivered"), earnings: document.querySelector("#earnings"), score: document.querySelector("#score"), toast: document.querySelector("#toast"),
     end: document.querySelector("#end-screen"), endStamp: document.querySelector("#end-stamp"), endTitle: document.querySelector("#end-title"),
@@ -91,6 +92,12 @@
     { type: "speed", position: [200, 340], tone: "#f2c65d" },
     { type: "shield", position: [720, 360], tone: "#8ce9cf" }
   ];
+  const checkpointPositions = [[464, 300], [800, 360], [800, 360]];
+  const laserGates = [
+    { level: 2, x1: 437, x2: 500, y: 197, period: 5, activeTime: 2.8, phase: 0 },
+    { level: 3, x1: 412, x2: 480, y: 197, period: 4.5, activeTime: 2.5, phase: 1.2 },
+    { level: 3, x1: 535, x2: 695, y: 381, period: 5.5, activeTime: 3.2, phase: 2 }
+  ];
   const houseColors = ["#e6bb86", "#e4d7ac", "#c9d9c1"];
   let state;
   let lastFrame = 0;
@@ -99,7 +106,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, shieldFlash: 0, speedBoostTime: 0, shieldTime: 0, powerUpsCollected: { speed: false, shield: false }, time: 90, elapsed: 0, level: 1, windAngle: Math.PI / 4, windSpeed: 8, delivered: 0, earnings: 0, score: 0, coinsCollected: [false, false, false], orderIndex: 0, carrying: false, paused: false, ended: false, levelComplete: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, shieldFlash: 0, speedBoostTime: 0, shieldTime: 0, powerUpsCollected: { speed: false, shield: false }, checkpointReached: false, checkpointUsed: false, invulnerableTime: 0, time: 90, elapsed: 0, level: 1, windAngle: Math.PI / 4, windSpeed: 8, delivered: 0, earnings: 0, score: 0, coinsCollected: [false, false, false], orderIndex: 0, carrying: false, paused: false, ended: false, levelComplete: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -132,6 +139,9 @@
     state.speedBoostTime = 0;
     state.shieldTime = 0;
     state.shieldFlash = 0;
+    state.checkpointReached = false;
+    state.checkpointUsed = false;
+    state.invulnerableTime = 0;
     ui.end.hidden = true;
     ui.pause.disabled = false;
     ui.pause.classList.remove("paused");
@@ -214,6 +224,15 @@
         tone: route.tone
       };
     });
+  }
+
+  function checkpointPosition() { return checkpointPositions[state.level - 1]; }
+
+  function laserGateStates() {
+    return laserGates.filter((gate) => gate.level === state.level).map((gate) => ({
+      ...gate,
+      active: (state.elapsed + gate.phase) % gate.period < gate.activeTime
+    }));
   }
 
   function windArrowFor(angle) {
@@ -351,6 +370,7 @@
   }
 
   function collides(x, y) {
+    if (state.invulnerableTime > 0) return false;
     const radius = 11;
     if (x < radius + 5 || x > world.width - radius - 5 || y < radius + 5 || y > world.height - radius - 5) return true;
     const activeBuildings = state.level === 3 ? levelThreeBuildings
@@ -363,7 +383,8 @@
     return hitsBuilding
       || staticObstaclesForLevel().some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius)
       || movingObstaclePositions().some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius)
-      || birdPositions().some((bird) => Math.hypot(x - bird.x, y - bird.y) < radius + bird.radius);
+      || birdPositions().some((bird) => Math.hypot(x - bird.x, y - bird.y) < radius + bird.radius)
+      || laserGateStates().some((gate) => gate.active && x >= gate.x1 - radius && x <= gate.x2 + radius && Math.abs(y - gate.y) < radius);
   }
 
   function reportCollision() {
@@ -390,6 +411,24 @@
     showToast(`IMPACT · HULL ${Math.ceil(state.health)}% · SCORE -25`);
     for (let count = 0; count < 5; count++) addParticle(state.x, state.y, "#f09a72");
     if (state.health <= 0) {
+      if (state.checkpointReached && !state.checkpointUsed) {
+        const [checkpointX, checkpointY] = checkpointPosition();
+        state.checkpointUsed = true;
+        state.health = 55;
+        state.battery = Math.max(0, state.battery - 15);
+        state.time = Math.max(0, state.time - 12);
+        state.x = checkpointX;
+        state.y = checkpointY;
+        state.vx = 0;
+        state.vy = 0;
+        state.invulnerableTime = 1.5;
+        state.collisionCooldown = 1.5;
+        state.damageFlash = .18;
+        showToast("CHECKPOINT RESPAWN · HULL 55%");
+        for (let count = 0; count < 12; count++) addParticle(checkpointX, checkpointY, "#8ce9cf");
+        updateTelemetry(0);
+        return;
+      }
       updateTelemetry(Math.hypot(state.vx, state.vy));
       finish(false, "damage");
     }
@@ -403,6 +442,7 @@
     state.elapsed += delta;
     state.speedBoostTime = Math.max(0, state.speedBoostTime - delta);
     state.shieldTime = Math.max(0, state.shieldTime - delta);
+    state.invulnerableTime = Math.max(0, state.invulnerableTime - delta);
     state.windAngle = .35 + Math.sin(state.elapsed * .08) * .55 + Math.sin(state.elapsed * .031) * .12;
     state.windSpeed = Math.round(8 + Math.sin(state.elapsed * .16) * 4);
     state.collisionCooldown = Math.max(0, state.collisionCooldown - delta);
@@ -453,6 +493,7 @@
     });
     collectCoins();
     collectPowerUps();
+    collectCheckpoint();
     updateTelemetry(currentSpeed);
   }
 
