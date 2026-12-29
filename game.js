@@ -21,7 +21,8 @@
     delivered: document.querySelector("#delivered"), earnings: document.querySelector("#earnings"), toast: document.querySelector("#toast"),
     end: document.querySelector("#end-screen"), endStamp: document.querySelector("#end-stamp"), endTitle: document.querySelector("#end-title"),
     endCopy: document.querySelector("#end-copy"), pause: document.querySelector("#pause-button"), boostControl: document.querySelector("#boost-control"),
-    zoomLevel: document.querySelector("#zoom-level"), sound: document.querySelector("#sound-button")
+    zoomLevel: document.querySelector("#zoom-level"), sound: document.querySelector("#sound-button"),
+    levelNumber: document.querySelector("#level-number"), mapArea: document.querySelector("#map-area"), restart: document.querySelector("#restart-button")
   };
 
   const lots = [
@@ -36,6 +37,9 @@
     const inset = index % 3 === 0 ? 13 : 17;
     return { x: lot.x + inset, y: lot.y + inset, w: lot.w - inset * 2, h: lot.h - inset * 2, tone: lot.tone, index };
   });
+  const levelTwoBuildings = buildings.map((building) => building.index === 6
+    ? { ...building, x: 510, y: 224, w: 124, h: 124, landmark: true }
+    : building);
   const staticObstacles = [
     { x: 329, y: 198, radius: 11, tone: "#f09a72" },
     { x: 566, y: 381, radius: 11, tone: "#8ce9cf" },
@@ -48,6 +52,16 @@
     { person: "Sam Okafor", address: "3 Lantern Court", pickup: "Post & Parcel", drop: "Lantern Flat", parcel: "A very good book", pickupPos: [229, 188], dropPos: [477, 381], priority: "STANDARD" },
     { person: "Ivy Flores", address: "9 Fern Close", pickup: "Corner Supply", drop: "Fern Cottage", parcel: "Tea for two", pickupPos: [190, 382], dropPos: [774, 380], priority: "GENTLE" }
   ];
+  const levelTwoOrders = [
+    { person: "Nia Patel", address: "88 Skybridge Walk", pickup: "Orbit Market", drop: "Skybridge Tower", parcel: "Warm noodles + tea", pickupPos: [473, 183], dropPos: [118, 380], priority: "HOT" },
+    { person: "Ravi Kim", address: "5 Lumen Plaza", pickup: "Neon Pantry", drop: "Lumen Residences", parcel: "Night-shift supper", pickupPos: [688, 382], dropPos: [824, 383], priority: "HOT" },
+    { person: "Zoe Alvarez", address: "12 Cloudline Ave", pickup: "Cloudline Kiosk", drop: "Cloudline Tower", parcel: "Repair parts", pickupPos: [229, 188], dropPos: [477, 381], priority: "STANDARD" }
+  ];
+  const patrolRoutes = [
+    { axis: "x", fixed: 197, min: 366, max: 429, speed: 29, phase: 7, radius: 12, tone: "#f09a72" },
+    { axis: "y", fixed: 671, min: 228, max: 339, speed: 35, phase: 49, radius: 12, tone: "#8ce9cf" },
+    { axis: "x", fixed: 381, min: 286, max: 414, speed: 25, phase: 83, radius: 12, tone: "#d7e879" }
+  ];
   const houseColors = ["#e6bb86", "#e4d7ac", "#c9d9c1"];
   let state;
   let lastFrame = 0;
@@ -56,11 +70,12 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
-    const order = orders[index % orders.length];
+    const levelOrders = state.level === 2 ? levelTwoOrders : orders;
+    const order = levelOrders[index % levelOrders.length];
     ui.order.textContent = `ORDER ${String(index + 1).padStart(3, "0")}`;
     ui.recipient.textContent = order.person;
     ui.address.textContent = order.address;
@@ -68,12 +83,55 @@
     ui.dropName.textContent = order.drop;
     ui.parcel.textContent = order.parcel;
     ui.priority.textContent = order.priority;
+    ui.levelNumber.textContent = String(state.level).padStart(2, "0");
+    ui.mapArea.innerHTML = state.level === 2 ? "NEON CORE <span>/</span> SKYBRIDGE" : "SUNNYVALE <span>/</span> NORTH LOOP";
     ui.pickupCheck.classList.remove("complete");
     ui.dropCheck.classList.remove("complete");
     updateHint();
   }
 
-  function currentOrder() { return orders[state.orderIndex % orders.length]; }
+  function beginLevelTwo() {
+    state.level = 2;
+    state.orderIndex = 0;
+    state.delivered = 0;
+    state.carrying = false;
+    state.time = 90;
+    state.elapsed = 0;
+    state.x = 139;
+    state.y = 190;
+    state.vx = 0;
+    state.vy = 0;
+    state.heading = 90;
+    state.collisionCooldown = 0;
+    state.trail = [];
+    state.particles = [];
+    ui.delivered.textContent = "0";
+    setOrder(0);
+    updateTelemetry(0);
+    showToast("LEVEL 2 · SKYLINE PATROL ONLINE");
+    playTone(784, .16);
+    playTone(988, .2, .14);
+  }
+
+  function currentOrder() {
+    const levelOrders = state.level === 2 ? levelTwoOrders : orders;
+    return levelOrders[state.orderIndex % levelOrders.length];
+  }
+
+  function movingObstaclePositions() {
+    if (state.level !== 2) return [];
+    return patrolRoutes.map((route) => {
+      const span = route.max - route.min;
+      const cycle = (state.elapsed * route.speed + route.phase) % (span * 2);
+      const offset = cycle <= span ? cycle : span * 2 - cycle;
+      return {
+        x: route.axis === "x" ? route.min + offset : route.fixed,
+        y: route.axis === "y" ? route.min + offset : route.fixed,
+        radius: route.radius,
+        tone: route.tone
+      };
+    });
+  }
 
   function updateHint() {
     if (state.ended) return;
@@ -139,7 +197,8 @@
       playTone(880, .2, .12);
       for (let count = 0; count < 18; count++) addParticle(state.x, state.y, count % 2 ? "#e36142" : "#d6e879");
       if (state.delivered >= 3) {
-        finish(true);
+        if (state.level === 1) beginLevelTwo();
+        else finish(true);
         return;
       }
       state.orderIndex += 1;
@@ -151,9 +210,10 @@
   function finish(won) {
     state.ended = true;
     ui.end.hidden = false;
-    ui.endStamp.textContent = won ? "SHIFT COMPLETE" : "SHIFT ENDED";
-    ui.endTitle.textContent = won ? "Neighborhood legend." : "Good run, Pilot.";
-    ui.endCopy.textContent = won ? `Three parcels home. You earned $${state.earnings}.` : `You delivered ${state.delivered} of 3 parcels and earned $${state.earnings}.`;
+    ui.endStamp.textContent = won ? "LEVEL 02 COMPLETE" : `LEVEL 0${state.level} ENDED`;
+    ui.endTitle.textContent = won ? "Skyline secured." : "Good run, Pilot.";
+    ui.endCopy.textContent = won ? `Six parcels home. You earned $${state.earnings}.` : `You delivered ${state.delivered} of 3 parcels this level and earned $${state.earnings}.`;
+    ui.restart.textContent = won ? "FLY THE CITY AGAIN ↗" : "RESTART LEVEL 1 ↗";
     ui.state.textContent = won ? "SHIFT COMPLETE" : "FLIGHT WINDOW CLOSED";
     ui.pause.disabled = true;
   }
@@ -177,12 +237,15 @@
   function collides(x, y) {
     const radius = 11;
     if (x < radius + 5 || x > world.width - radius - 5 || y < radius + 5 || y > world.height - radius - 5) return true;
-    const hitsBuilding = buildings.some((building) => {
+    const activeBuildings = state.level === 2 ? levelTwoBuildings : buildings;
+    const hitsBuilding = activeBuildings.some((building) => {
       const closestX = Math.max(building.x, Math.min(x, building.x + building.w));
       const closestY = Math.max(building.y, Math.min(y, building.y + building.h));
       return Math.hypot(x - closestX, y - closestY) < radius;
     });
-    return hitsBuilding || staticObstacles.some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius);
+    return hitsBuilding
+      || staticObstacles.some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius)
+      || movingObstaclePositions().some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius);
   }
 
   function reportCollision() {
@@ -195,6 +258,7 @@
 
   function update(delta) {
     if (!state.started || state.paused || state.ended) return;
+    state.elapsed += delta;
     state.collisionCooldown = Math.max(0, state.collisionCooldown - delta);
     state.time = Math.max(0, state.time - delta);
     if (state.time <= 0) { finish(false); return; }
@@ -270,6 +334,7 @@
     drawRoads();
     drawLots();
     drawStaticObstacles();
+    drawMovingObstacles();
     drawRoute();
     drawPads();
     drawBuildings();
@@ -448,8 +513,56 @@
     });
   }
 
+  function drawMovingObstacles() {
+    if (state.level !== 2) return;
+    patrolRoutes.forEach((route) => {
+      context.save();
+      context.strokeStyle = route.tone;
+      context.globalAlpha = .23;
+      context.lineWidth = 1;
+      context.setLineDash([3, 5]);
+      context.beginPath();
+      if (route.axis === "x") {
+        context.moveTo(route.min, route.fixed);
+        context.lineTo(route.max, route.fixed);
+      } else {
+        context.moveTo(route.fixed, route.min);
+        context.lineTo(route.fixed, route.max);
+      }
+      context.stroke();
+      context.setLineDash([]);
+      context.restore();
+    });
+    movingObstaclePositions().forEach((obstacle) => {
+      context.save();
+      context.translate(obstacle.x, obstacle.y);
+      context.rotate(state.elapsed * 1.5);
+      context.globalAlpha = .22;
+      context.fillStyle = obstacle.tone;
+      context.beginPath(); context.arc(0, 0, 22, 0, Math.PI * 2); context.fill();
+      context.globalAlpha = .9;
+      context.strokeStyle = obstacle.tone;
+      context.lineWidth = 1.5;
+      context.beginPath(); context.arc(0, 0, 12, 0, Math.PI * 2); context.stroke();
+      context.strokeStyle = "#dcefe1";
+      context.lineWidth = 2;
+      context.lineCap = "round";
+      context.beginPath(); context.moveTo(-8, -8); context.lineTo(8, 8); context.moveTo(8, -8); context.lineTo(-8, 8); context.stroke();
+      context.fillStyle = "#172a2c";
+      roundRect(context, -6, -6, 12, 12, 3); context.fill();
+      context.fillStyle = obstacle.tone;
+      context.beginPath(); context.arc(0, 0, 2.5, 0, Math.PI * 2); context.fill();
+      context.restore();
+      context.fillStyle = "#f0f3db";
+      context.font = "6px 'DM Mono', monospace";
+      context.textAlign = "center";
+      context.fillText("PATROL", obstacle.x, obstacle.y - 17);
+    });
+  }
+
   function drawBuildings() {
-    buildings.forEach((building) => {
+    const activeBuildings = state.level === 2 ? levelTwoBuildings : buildings;
+    activeBuildings.forEach((building) => {
       const roofColors = ["#31535a", "#45435b", "#385b4d"];
       const accentColors = ["#8ce9cf", "#f09a72", "#d7e879"];
       const accent = accentColors[building.tone];
@@ -465,7 +578,9 @@
       const centerX = building.x + building.w / 2;
       const centerY = building.y + building.h / 2;
       context.fillStyle = "#182c31";
-      roundRect(context, centerX - 13, centerY - 11, 26, 22, 3); context.fill();
+      const platformWidth = building.landmark ? 46 : 26;
+      const platformHeight = building.landmark ? 36 : 22;
+      roundRect(context, centerX - platformWidth / 2, centerY - platformHeight / 2, platformWidth, platformHeight, 3); context.fill();
       context.strokeStyle = accent; context.globalAlpha = .7; context.stroke(); context.globalAlpha = 1;
       context.fillStyle = accent;
       context.globalAlpha = .75;
@@ -483,9 +598,15 @@
       context.fillStyle = "#d7e879";
       context.beginPath(); context.arc(centerX, centerY, 2.5, 0, Math.PI * 2); context.fill();
       context.fillStyle = "#d5e5d6";
-      context.font = "7px 'DM Mono', monospace";
+      context.font = building.landmark ? "6px 'DM Mono', monospace" : "7px 'DM Mono', monospace";
       context.textAlign = "center";
-      context.fillText(String(12 + building.index * 3), centerX, centerY + 2);
+      context.fillText(building.landmark ? "SKYPORT" : String(12 + building.index * 3), centerX, centerY + 2);
+      if (building.landmark) {
+        context.strokeStyle = "#8ce9cf";
+        context.globalAlpha = .58;
+        context.beginPath(); context.arc(centerX, centerY, 32, 0, Math.PI * 2); context.stroke();
+        context.globalAlpha = 1;
+      }
     });
   }
 
