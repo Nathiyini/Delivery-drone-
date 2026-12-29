@@ -59,7 +59,7 @@
   ];
   const patrolRoutes = [
     { axis: "x", fixed: 197, min: 366, max: 429, speed: 29, phase: 7, radius: 12, tone: "#f09a72" },
-    { axis: "y", fixed: 671, min: 228, max: 339, speed: 35, phase: 49, radius: 12, tone: "#8ce9cf" },
+    { axis: "y", fixed: 464, min: 228, max: 339, speed: 35, phase: 49, radius: 12, tone: "#8ce9cf" },
     { axis: "x", fixed: 381, min: 286, max: 414, speed: 25, phase: 83, radius: 12, tone: "#d7e879" }
   ];
   const houseColors = ["#e6bb86", "#e4d7ac", "#c9d9c1"];
