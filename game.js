@@ -19,6 +19,7 @@
     dropCheck: document.querySelector("#drop-check"), batteryText: document.querySelector("#battery-text"), batteryBar: document.querySelector("#battery-bar"),
     speed: document.querySelector("#speed"), timer: document.querySelector("#timer"), timerBar: document.querySelector("#timer-bar"),
     healthText: document.querySelector("#health-text"), healthBar: document.querySelector("#health-bar"), canvasFrame: document.querySelector(".canvas-frame"),
+    speedStatus: document.querySelector("#speed-status"), shieldStatus: document.querySelector("#shield-status"),
     windArrow: document.querySelector("#wind-arrow"), windSpeed: document.querySelector("#wind-speed"),
     delivered: document.querySelector("#delivered"), earnings: document.querySelector("#earnings"), score: document.querySelector("#score"), toast: document.querySelector("#toast"),
     end: document.querySelector("#end-screen"), endStamp: document.querySelector("#end-stamp"), endTitle: document.querySelector("#end-title"),
@@ -86,6 +87,10 @@
   const levelOneCoins = [[234, 300], [464, 245], [671, 345]];
   const levelTwoCoins = [[234, 300], [671, 345], [234, 381]];
   const levelThreeCoins = [[234, 300], [234, 381], [925, 300]];
+  const powerUpSpots = [
+    { type: "speed", position: [300, 340], tone: "#f2c65d" },
+    { type: "shield", position: [720, 360], tone: "#8ce9cf" }
+  ];
   const houseColors = ["#e6bb86", "#e4d7ac", "#c9d9c1"];
   let state;
   let lastFrame = 0;
@@ -94,7 +99,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, time: 90, elapsed: 0, level: 1, windAngle: Math.PI / 4, windSpeed: 8, delivered: 0, earnings: 0, score: 0, coinsCollected: [false, false, false], orderIndex: 0, carrying: false, paused: false, ended: false, levelComplete: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, shieldFlash: 0, speedBoostTime: 0, shieldTime: 0, powerUpsCollected: { speed: false, shield: false }, time: 90, elapsed: 0, level: 1, windAngle: Math.PI / 4, windSpeed: 8, delivered: 0, earnings: 0, score: 0, coinsCollected: [false, false, false], orderIndex: 0, carrying: false, paused: false, ended: false, levelComplete: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -123,6 +128,10 @@
     state.levelComplete = false;
     state.paused = false;
     state.coinsCollected = [false, false, false];
+    state.powerUpsCollected = { speed: false, shield: false };
+    state.speedBoostTime = 0;
+    state.shieldTime = 0;
+    state.shieldFlash = 0;
     ui.end.hidden = true;
     ui.pause.disabled = false;
     ui.pause.classList.remove("paused");
@@ -360,6 +369,16 @@
   function reportCollision() {
     if (state.collisionCooldown > 0) return;
     state.collisionCooldown = .55;
+    if (state.shieldTime > 0) {
+      state.shieldFlash = .28;
+      ui.canvasFrame.classList.remove("shield-hit");
+      void ui.canvasFrame.offsetWidth;
+      ui.canvasFrame.classList.add("shield-hit");
+      window.setTimeout(() => ui.canvasFrame.classList.remove("shield-hit"), 230);
+      showToast("SHIELD ABSORBED IMPACT");
+      for (let count = 0; count < 5; count++) addParticle(state.x, state.y, "#8ce9cf");
+      return;
+    }
     state.battery = Math.max(0, state.battery - 2.5);
     state.health = Math.max(0, state.health - 12);
     state.damageFlash = .32;
@@ -379,8 +398,11 @@
   function update(delta) {
     if (!state.started || state.ended) return;
     state.damageFlash = Math.max(0, state.damageFlash - delta);
+    state.shieldFlash = Math.max(0, state.shieldFlash - delta);
     if (state.paused) return;
     state.elapsed += delta;
+    state.speedBoostTime = Math.max(0, state.speedBoostTime - delta);
+    state.shieldTime = Math.max(0, state.shieldTime - delta);
     state.windAngle = .35 + Math.sin(state.elapsed * .08) * .55 + Math.sin(state.elapsed * .031) * .12;
     state.windSpeed = Math.round(8 + Math.sin(state.elapsed * .16) * 4);
     state.collisionCooldown = Math.max(0, state.collisionCooldown - delta);
@@ -394,7 +416,8 @@
     let ax = (keys.has("arrowright") || keys.has("d") || heldPointers.has("right") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") || heldPointers.has("left") ? 1 : 0);
     let ay = (keys.has("arrowdown") || keys.has("s") || heldPointers.has("down") ? 1 : 0) - (keys.has("arrowup") || keys.has("w") || heldPointers.has("up") ? 1 : 0);
     if (ax && ay) { ax *= .707; ay *= .707; }
-    const acceleration = boost ? 560 : 350;
+    const powerMultiplier = state.speedBoostTime > 0 ? 1.4 : 1;
+    const acceleration = (boost ? 560 : 350) * powerMultiplier;
     state.vx += ax * acceleration * delta;
     state.vy += ay * acceleration * delta;
     const windForce = state.windSpeed * 1.6;
@@ -403,7 +426,7 @@
     const friction = Math.pow(.925, delta * 60);
     state.vx *= friction;
     state.vy *= friction;
-    const maxSpeed = boost ? 272 : 184;
+    const maxSpeed = (boost ? 272 : 184) * powerMultiplier;
     const speed = Math.hypot(state.vx, state.vy);
     if (speed > maxSpeed) { state.vx = state.vx / speed * maxSpeed; state.vy = state.vy / speed * maxSpeed; }
     const nextX = state.x + state.vx * delta;
@@ -429,6 +452,7 @@
       return particle.life > 0;
     });
     collectCoins();
+    collectPowerUps();
     updateTelemetry(currentSpeed);
   }
 
@@ -445,6 +469,23 @@
     });
   }
 
+  function collectPowerUps() {
+    powerUpSpots.forEach((powerUp) => {
+      if (state.powerUpsCollected[powerUp.type] || distanceTo(powerUp.position) > 20) return;
+      state.powerUpsCollected[powerUp.type] = true;
+      if (powerUp.type === "speed") {
+        state.speedBoostTime = 8;
+        showToast("SPEED DRIVE · 8 SECONDS");
+        playTone(740, .12);
+      } else {
+        state.shieldTime = 8;
+        showToast("SHIELD UP · 8 SECONDS");
+        playTone(980, .16);
+      }
+      for (let count = 0; count < 10; count++) addParticle(powerUp.position[0], powerUp.position[1], powerUp.tone);
+    });
+  }
+
   function updateTelemetry(speed) {
     const order = currentOrder();
     const target = state.carrying ? order.dropPos : order.pickupPos;
@@ -458,6 +499,10 @@
     ui.healthBar.style.width = `${state.health}%`;
     ui.healthBar.classList.toggle("damaged", state.health <= 60);
     ui.healthBar.classList.toggle("critical", state.health <= 30);
+    ui.speedStatus.textContent = state.speedBoostTime > 0 ? `${Math.ceil(state.speedBoostTime)}s` : "OFFLINE";
+    ui.shieldStatus.textContent = state.shieldTime > 0 ? `${Math.ceil(state.shieldTime)}s` : "OFFLINE";
+    ui.speedStatus.classList.toggle("powerup-active", state.speedBoostTime > 0);
+    ui.shieldStatus.classList.toggle("powerup-active", state.shieldTime > 0);
     ui.windArrow.textContent = windArrowFor(state.windAngle);
     ui.windSpeed.textContent = String(state.windSpeed).padStart(2, "0");
     const seconds = Math.ceil(state.time);
@@ -492,6 +537,7 @@
     drawRoute();
     drawPads();
     drawCoins();
+    drawPowerUps();
     drawBuildings();
     drawTrees();
     drawParticles();
@@ -649,6 +695,35 @@
       context.fillStyle = "#f5e9c2";
       context.font = "6px 'DM Mono', monospace";
       context.fillText("+100", 0, 20);
+      context.restore();
+    });
+  }
+
+  function drawPowerUps() {
+    powerUpSpots.forEach((powerUp) => {
+      if (state.powerUpsCollected[powerUp.type]) return;
+      const bob = Math.sin(performance.now() / 190 + (powerUp.type === "shield" ? 1 : 0)) * 2;
+      const [x, y] = powerUp.position;
+      context.save();
+      context.translate(x, y + bob);
+      context.fillStyle = powerUp.tone;
+      context.globalAlpha = .2;
+      context.beginPath(); context.arc(0, 0, 18, 0, Math.PI * 2); context.fill();
+      context.globalAlpha = .96;
+      context.strokeStyle = powerUp.tone;
+      context.lineWidth = 1.5;
+      context.beginPath(); context.arc(0, 0, 11, 0, Math.PI * 2); context.stroke();
+      if (powerUp.type === "speed") {
+        context.fillStyle = powerUp.tone;
+        context.beginPath(); context.moveTo(2, -8); context.lineTo(-5, 1); context.lineTo(-1, 1); context.lineTo(-3, 8); context.lineTo(5, -2); context.lineTo(1, -2); context.closePath(); context.fill();
+      } else {
+        context.fillStyle = powerUp.tone;
+        context.beginPath(); context.moveTo(0, -7); context.lineTo(6, -4); context.lineTo(5, 3); context.lineTo(0, 7); context.lineTo(-5, 3); context.lineTo(-6, -4); context.closePath(); context.fill();
+      }
+      context.fillStyle = "#f0f3db";
+      context.font = "6px 'DM Mono', monospace";
+      context.textAlign = "center";
+      context.fillText(powerUp.type === "speed" ? "SPEED" : "SHIELD", 0, 23);
       context.restore();
     });
   }
@@ -897,6 +972,20 @@
     if (state.damageFlash > 0 && Math.floor(performance.now() / 55) % 2 === 0) context.globalAlpha = .35;
     context.translate(state.x, state.y);
     context.rotate(state.heading * Math.PI / 180);
+    if (state.speedBoostTime > 0) {
+      context.strokeStyle = "#f2c65d";
+      context.lineWidth = 1.5;
+      context.setLineDash([3, 4]);
+      context.beginPath(); context.arc(0, 0, 29, 0, Math.PI * 2); context.stroke();
+      context.setLineDash([]);
+    }
+    if (state.shieldTime > 0 || state.shieldFlash > 0) {
+      context.strokeStyle = "#8ce9cf";
+      context.globalAlpha = state.shieldFlash > 0 ? .9 : .5;
+      context.lineWidth = 2;
+      context.beginPath(); context.arc(0, 0, 34, 0, Math.PI * 2); context.stroke();
+      context.globalAlpha = 1;
+    }
     context.fillStyle = "#020c0da8";
     context.beginPath(); context.ellipse(2, 8, 20, 15, 0, 0, Math.PI * 2); context.fill();
     context.strokeStyle = "#243b3d"; context.lineWidth = 5; context.lineCap = "round";
