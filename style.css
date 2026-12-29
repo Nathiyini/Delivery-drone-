@@ -49,7 +49,6 @@ button { font: inherit; }
 .canvas-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 960 / 620; background: #d7e5cd; border: 1px solid #c5d3c4; box-shadow: 0 8px 26px #324b3610; }
 .canvas-frame.damage-hit { animation: damage-jolt .23s ease-out; }
 .canvas-frame.shield-hit { animation: damage-jolt .23s ease-out; border-color: #8ce9cf; }
-.canvas-frame.shield-hit { animation: damage-jolt .23s ease-out; border-color: #8ce9cf; }
 @keyframes damage-jolt { 20% { transform: translateX(-3px); } 45% { transform: translateX(3px); } 70% { transform: translateX(-2px); } }
 canvas { display: block; width: 100%; height: 100%; }
 .map-coordinate { position: absolute; z-index: 1; bottom: 11px; color: #d6e7dc; font-size: 8px; text-shadow: 0 1px 3px #102426; pointer-events: none; }
@@ -65,8 +64,6 @@ canvas { display: block; width: 100%; height: 100%; }
 .map-legend i { width: 7px; height: 7px; display: inline-block; border-radius: 50%; }
 .legend-pickup { background: #e5a945; }.legend-drop { background: var(--orange); }.legend-home { background: #71847b; border-radius: 1px !important; }.legend-obstacle { background: #f09a72; border-radius: 1px !important; transform: rotate(45deg); }
 .legend-bird { background: #d5e6db; clip-path: polygon(0 65%, 35% 20%, 50% 58%, 65% 20%, 100% 65%, 55% 67%, 50% 100%, 45% 67%); }
-.legend-speed { background: #f2c65d; clip-path: polygon(55% 0, 25% 52%, 48% 52%, 38% 100%, 78% 39%, 55% 39%); }
-.legend-shield { background: #8ce9cf; border-radius: 2px 2px 5px 5px !important; }
 .legend-speed { background: #f2c65d; clip-path: polygon(55% 0, 25% 52%, 48% 52%, 38% 100%, 78% 39%, 55% 39%); }
 .legend-shield { background: #8ce9cf; border-radius: 2px 2px 5px 5px !important; }
 .zoom-controls { display: flex; align-items: center; gap: 7px; color: #697970; font-size: 8px; }
@@ -128,11 +125,10 @@ canvas { display: block; width: 100%; height: 100%; }
 .powerup-status strong { color: #8f9a91; font: 9px var(--mono); }
 .powerup-status > div:first-child strong.powerup-active { color: #a97924; }
 .powerup-status > div:last-child strong.powerup-active { color: #438d7f; }
-.powerup-status { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 0 11px; }
-.powerup-status > div { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-.powerup-status strong { color: #8f9a91; font: 9px var(--mono); }
-.powerup-status > div:first-child strong.powerup-active { color: #a97924; }
-.powerup-status > div:last-child strong.powerup-active { color: #438d7f; }
+.checkpoint-status { display: flex; align-items: center; justify-content: space-between; padding: 0 0 10px; color: #929e95; font: 7px var(--mono); }
+.checkpoint-status strong { color: #929e95; font: 8px var(--mono); }
+.checkpoint-status strong.checkpoint-saved { color: #63846a; }
+.checkpoint-status strong.checkpoint-used { color: #b68147; }
 .telemetry-bottom { display: flex; padding: 1px 0 13px; }
 .telemetry-bottom > div { flex: 1; }
 .telemetry-bottom strong { font: 500 10px var(--mono); }

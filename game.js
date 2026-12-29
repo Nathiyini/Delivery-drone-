@@ -527,6 +527,14 @@
     });
   }
 
+  function collectCheckpoint() {
+    if (state.checkpointReached || state.checkpointUsed || distanceTo(checkpointPosition()) > 24) return;
+    state.checkpointReached = true;
+    showToast("CHECKPOINT SAVED · ONE RESPAWN");
+    playTone(620, .16);
+    for (let count = 0; count < 10; count++) addParticle(state.x, state.y, "#8ce9cf");
+  }
+
   function updateTelemetry(speed) {
     const order = currentOrder();
     const target = state.carrying ? order.dropPos : order.pickupPos;
@@ -544,6 +552,9 @@
     ui.shieldStatus.textContent = state.shieldTime > 0 ? `${Math.ceil(state.shieldTime)}s` : "OFFLINE";
     ui.speedStatus.classList.toggle("powerup-active", state.speedBoostTime > 0);
     ui.shieldStatus.classList.toggle("powerup-active", state.shieldTime > 0);
+    ui.checkpointStatus.textContent = state.checkpointUsed ? "USED" : state.checkpointReached ? "SAVED" : "UNSAVED";
+    ui.checkpointStatus.classList.toggle("checkpoint-saved", state.checkpointReached && !state.checkpointUsed);
+    ui.checkpointStatus.classList.toggle("checkpoint-used", state.checkpointUsed);
     ui.windArrow.textContent = windArrowFor(state.windAngle);
     ui.windSpeed.textContent = String(state.windSpeed).padStart(2, "0");
     const seconds = Math.ceil(state.time);
@@ -575,10 +586,12 @@
     drawLots();
     drawStaticObstacles();
     drawMovingObstacles();
+    drawLaserGates();
     drawRoute();
     drawPads();
     drawCoins();
     drawPowerUps();
+    drawCheckpoint();
     drawBuildings();
     drawTrees();
     drawParticles();
@@ -769,6 +782,28 @@
     });
   }
 
+  function drawCheckpoint() {
+    const [x, y] = checkpointPosition();
+    const tone = state.checkpointUsed ? "#86948d" : state.checkpointReached ? "#d7e879" : "#8ce9cf";
+    context.save();
+    context.globalAlpha = state.checkpointUsed ? .42 : .82;
+    context.strokeStyle = tone;
+    context.lineWidth = 1.5;
+    context.setLineDash(state.checkpointReached && !state.checkpointUsed ? [] : [3, 4]);
+    context.beginPath(); context.arc(x, y, 16, 0, Math.PI * 2); context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = tone + "24";
+    context.beginPath(); context.arc(x, y, 11, 0, Math.PI * 2); context.fill();
+    context.fillStyle = tone;
+    context.font = "600 8px 'DM Mono', monospace";
+    context.textAlign = "center";
+    context.fillText("CP", x, y + 3);
+    context.fillStyle = "#f0f3db";
+    context.font = "6px 'DM Mono', monospace";
+    context.fillText(state.checkpointUsed ? "CP USED" : "CHECKPOINT", x, y + 25);
+    context.restore();
+  }
+
   function drawWindEffects() {
     const directionX = Math.cos(state.windAngle);
     const directionY = Math.sin(state.windAngle);
@@ -906,6 +941,27 @@
       context.font = "6px 'DM Mono', monospace";
       context.textAlign = "center";
       context.fillText("PATROL", obstacle.x, obstacle.y - 17);
+    });
+  }
+
+  function drawLaserGates() {
+    laserGateStates().forEach((gate) => {
+      context.save();
+      context.strokeStyle = gate.active ? "#ef6262" : "#8ce9cf";
+      context.globalAlpha = gate.active ? .9 : .32;
+      context.lineWidth = gate.active ? 3 : 1;
+      context.shadowColor = gate.active ? "#ef6262" : "transparent";
+      context.shadowBlur = gate.active ? 9 : 0;
+      if (!gate.active) context.setLineDash([5, 6]);
+      context.beginPath(); context.moveTo(gate.x1, gate.y); context.lineTo(gate.x2, gate.y); context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = gate.active ? "#ffb0a7" : "#8ce9cf";
+      context.beginPath(); context.arc(gate.x1, gate.y, 3, 0, Math.PI * 2); context.arc(gate.x2, gate.y, 3, 0, Math.PI * 2); context.fill();
+      context.fillStyle = "#f0f3db";
+      context.font = "6px 'DM Mono', monospace";
+      context.textAlign = "center";
+      context.fillText(gate.active ? "LASER LIVE" : "LASER CYCLE", (gate.x1 + gate.x2) / 2, gate.y - 7);
+      context.restore();
     });
   }
 
