@@ -92,11 +92,11 @@
         </div>
 
         <div class="mobile-controls" aria-label="Flight controls">
-          <div class="dpad" aria-label="Directional controls">
-            <button type="button" data-control="up" aria-label="Fly up">↑</button>
-            <button type="button" data-control="left" aria-label="Fly left">←</button>
-            <button type="button" data-control="down" aria-label="Fly down">↓</button>
-            <button type="button" data-control="right" aria-label="Fly right">→</button>
+          <div class="flight-directions touch-directions" aria-label="Directional controls">
+            <button class="flight-direction" type="button" data-control="up" aria-label="Fly high" title="Fly high"><span class="direction-arrow">↑</span><span class="direction-name">HIGH</span></button>
+            <button class="flight-direction" type="button" data-control="left" aria-label="Fly left" title="Fly left"><span class="direction-arrow">←</span><span class="direction-name">LEFT</span></button>
+            <button class="flight-direction" type="button" data-control="right" aria-label="Fly right" title="Fly right"><span class="direction-arrow">→</span><span class="direction-name">RIGHT</span></button>
+            <button class="flight-direction" type="button" data-control="down" aria-label="Fly low" title="Fly low"><span class="direction-arrow">↓</span><span class="direction-name">LOW</span></button>
           </div>
           <div class="mobile-actions">
             <button type="button" class="action-control" id="action-control"><span>LAND / PICK UP</span><b>↙</b></button>
@@ -137,6 +137,12 @@
 
         <section class="controls-section">
           <div class="section-label"><span>03</span> FLIGHT DECK <span class="section-rule"></span><button id="pause-button" class="pause-button" type="button" title="Pause game" aria-label="Pause game"><svg viewBox="0 0 20 20"><path d="M6 4h3v12H6zM12 4h3v12h-3z"/></svg></button></div>
+          <div class="flight-directions desktop-directions" aria-label="Directional controls">
+            <button class="flight-direction" type="button" data-control="up" aria-label="Fly high" title="Fly high"><span class="direction-arrow">↑</span><span class="direction-name">HIGH</span></button>
+            <button class="flight-direction" type="button" data-control="left" aria-label="Fly left" title="Fly left"><span class="direction-arrow">←</span><span class="direction-name">LEFT</span></button>
+            <button class="flight-direction" type="button" data-control="right" aria-label="Fly right" title="Fly right"><span class="direction-arrow">→</span><span class="direction-name">RIGHT</span></button>
+            <button class="flight-direction" type="button" data-control="down" aria-label="Fly low" title="Fly low"><span class="direction-arrow">↓</span><span class="direction-name">LOW</span></button>
+          </div>
           <div class="control-row"><div class="key-cluster"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div><span>STEER FLIGHT</span><kbd class="key-wide">↑ ↓ ← →</kbd></div>
           <div class="control-row"><kbd class="key-wide">SHIFT</kbd><span>BOOST <i class="boost-note">USES BATTERY</i></span><kbd class="key-wide">E</kbd><span>LAND / PICK UP</span></div>
         </section>
