@@ -22,7 +22,8 @@
     end: document.querySelector("#end-screen"), endStamp: document.querySelector("#end-stamp"), endTitle: document.querySelector("#end-title"),
     endCopy: document.querySelector("#end-copy"), pause: document.querySelector("#pause-button"), boostControl: document.querySelector("#boost-control"),
     zoomLevel: document.querySelector("#zoom-level"), sound: document.querySelector("#sound-button"),
-    levelNumber: document.querySelector("#level-number"), mapArea: document.querySelector("#map-area"), restart: document.querySelector("#restart-button")
+    levelNumber: document.querySelector("#level-number"), mapArea: document.querySelector("#map-area"), restart: document.querySelector("#restart-button"),
+    destinationCount: document.querySelector("#destination-count")
   };
 
   const lots = [
@@ -74,7 +75,7 @@
   }
 
   function setOrder(index) {
-    const levelOrders = state.level === 2 ? levelTwoOrders : orders;
+    const levelOrders = ordersForCurrentLevel();
     const order = levelOrders[index % levelOrders.length];
     ui.order.textContent = `ORDER ${String(index + 1).padStart(3, "0")}`;
     ui.recipient.textContent = order.person;
@@ -85,6 +86,7 @@
     ui.priority.textContent = order.priority;
     ui.levelNumber.textContent = String(state.level).padStart(2, "0");
     ui.mapArea.innerHTML = state.level === 2 ? "NEON CORE <span>/</span> SKYBRIDGE" : "SUNNYVALE <span>/</span> NORTH LOOP";
+    updateDestinationCount();
     ui.pickupCheck.classList.remove("complete");
     ui.dropCheck.classList.remove("complete");
     updateHint();
@@ -114,8 +116,14 @@
   }
 
   function currentOrder() {
-    const levelOrders = state.level === 2 ? levelTwoOrders : orders;
+    const levelOrders = ordersForCurrentLevel();
     return levelOrders[state.orderIndex % levelOrders.length];
+  }
+
+  function ordersForCurrentLevel() { return state.level === 2 ? levelTwoOrders : orders.slice(0, 3); }
+
+  function updateDestinationCount() {
+    ui.destinationCount.textContent = `${String(Math.max(0, 3 - state.delivered)).padStart(2, "0")} DESTINATIONS`;
   }
 
   function movingObstaclePositions() {
@@ -191,6 +199,7 @@
       state.earnings += 35 + Math.max(0, Math.round(state.time / 3));
       state.battery = Math.min(100, state.battery + 24);
       ui.delivered.textContent = String(state.delivered);
+      updateDestinationCount();
       ui.dropCheck.classList.add("complete");
       showToast("DELIVERED · +$" + (35 + Math.max(0, Math.round(state.time / 3))) + " · BATTERY +24%");
       playTone(660, .14);
@@ -455,39 +464,46 @@
 
   function drawPads() {
     const order = currentOrder();
-    const pickup = order.pickupPos;
-    const drop = order.dropPos;
-    for (const [position, active, tone] of [[pickup, !state.carrying, "#dfa63e"], [drop, state.carrying, "#e36142"]]) {
-      context.save();
-      context.globalAlpha = active ? .96 : .43;
-      context.fillStyle = tone + "20";
-      context.beginPath(); context.arc(position[0], position[1], 29, 0, Math.PI * 2); context.fill();
-      context.strokeStyle = tone;
-      context.lineWidth = active ? 2 : 1;
-      context.setLineDash(active ? [3, 4] : [2, 5]);
-      context.beginPath(); context.arc(position[0], position[1], 23, 0, Math.PI * 2); context.stroke();
-      context.setLineDash([]);
-      if (position === drop) {
-        context.strokeStyle = tone;
-        context.lineWidth = active ? 2 : 1;
-        roundRect(context, position[0] - 9, position[1] - 7, 18, 14, 2);
-        context.stroke();
-        context.fillStyle = tone;
-        context.font = "600 9px 'DM Mono', monospace";
-        context.textAlign = "center";
-        context.fillText("H", position[0], position[1] + 3);
-      }
+    drawLandingPad(order.pickupPos, "#dfa63e", state.carrying ? "PICKED UP" : "COLLECT", state.carrying ? .4 : .96, false);
+    ordersForCurrentLevel().forEach((destination, index) => {
+      const completed = index < state.delivered;
+      const current = index === state.orderIndex;
+      const tone = completed ? "#8ce9cf" : current ? "#e36142" : "#8ce9cf";
+      const label = completed ? `DONE ${String(index + 1).padStart(2, "0")}`
+        : current && state.carrying ? `DELIVER ${String(index + 1).padStart(2, "0")}`
+          : `DROP ${String(index + 1).padStart(2, "0")}`;
+      const opacity = completed ? .72 : current ? state.carrying ? .96 : .62 : .46;
+      drawLandingPad(destination.dropPos, tone, label, opacity, true);
+    });
+  }
+
+  function drawLandingPad(position, tone, label, opacity, destination) {
+    context.save();
+    context.globalAlpha = opacity;
+    context.fillStyle = tone + "20";
+    context.beginPath(); context.arc(position[0], position[1], destination ? 29 : 23, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = tone;
+    context.lineWidth = opacity > .9 ? 2 : 1;
+    context.setLineDash(opacity > .9 ? [3, 4] : [2, 5]);
+    context.beginPath(); context.arc(position[0], position[1], destination ? 23 : 17, 0, Math.PI * 2); context.stroke();
+    context.setLineDash([]);
+    if (destination) {
+      roundRect(context, position[0] - 9, position[1] - 7, 18, 14, 2);
+      context.stroke();
       context.fillStyle = tone;
-      context.beginPath(); context.arc(position[0], position[1], 4, 0, Math.PI * 2); context.fill();
-      context.fillStyle = "#f0f3db";
-      context.font = "500 8px 'DM Mono', monospace";
+      context.font = "600 9px 'DM Mono', monospace";
       context.textAlign = "center";
-      context.shadowColor = tone;
-      context.shadowBlur = 7;
-      context.fillText(active ? state.carrying ? "DESTINATION" : "COLLECT" : position === drop ? "DROP ZONE" : "PICKUP PAD", position[0], position[1] + 39);
-      context.shadowBlur = 0;
-      context.restore();
+      context.fillText("H", position[0], position[1] + 3);
     }
+    context.fillStyle = tone;
+    context.beginPath(); context.arc(position[0], position[1], 4, 0, Math.PI * 2); context.fill();
+    context.fillStyle = "#f0f3db";
+    context.font = "500 8px 'DM Mono', monospace";
+    context.textAlign = "center";
+    context.shadowColor = tone;
+    context.shadowBlur = 7;
+    context.fillText(label, position[0], position[1] + 39);
+    context.restore();
   }
 
   function drawStaticObstacles() {
