@@ -12,6 +12,45 @@
   <script src="game.js" defer></script>
 </head>
 <body>
+  <section class="main-menu" id="main-menu" aria-label="Parcel Pilot main menu">
+    <div class="menu-backdrop" id="menu-backdrop" aria-hidden="true"></div>
+    <div class="menu-grain" aria-hidden="true"></div>
+    <header class="menu-header">
+      <a class="menu-wordmark" href="#menu" aria-label="Parcel Pilot"><span class="brand-mark menu-brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span><span>PARCEL<span>PILOT</span></span></a>
+      <span class="menu-edition">NEIGHBORHOOD AIR SERVICE <i></i> EST. 2025</span>
+    </header>
+    <div class="menu-content">
+      <div class="menu-copy" id="menu-home">
+        <div class="menu-kicker"><span></span> YOUR ROUTE IS READY</div>
+        <h1>Small drone.<br><em>Big day.</em></h1>
+        <p class="menu-intro">Good things travel lightly. Take to the neighborhood skies and bring a little joy to someone’s doorstep.</p>
+        <div class="menu-buttons">
+          <button class="menu-play" id="play-button" type="button"><span>START YOUR SHIFT</span><b>↗</b></button>
+          <button class="menu-instructions-button" id="instructions-button" type="button"><span class="info-icon">i</span> HOW TO FLY</button>
+        </div>
+        <div class="menu-note"><span class="note-line"></span><span>3 DELIVERIES <i>·</i> 90 SECONDS <i>·</i> ONE VERY GOOD PILOT</span></div>
+      </div>
+      <div class="menu-scene" id="menu-scene" aria-label="Aerial view of the Sunnyvale neighborhood">
+        <div class="scene-topline"><span>FLIGHT PLAN 001</span><span><i></i> SUNNYVALE, CA</span></div>
+        <div class="scene-pin scene-pin-pickup"><i></i><span>COLLECT</span></div>
+        <div class="scene-pin scene-pin-drop"><i></i><span>DELIVER</span></div>
+        <div class="scene-caption"><span>THE NORTH LOOP</span><span>37°24'18"N <i>·</i> 122°02'11"W</span></div>
+      </div>
+      <div class="menu-instructions" id="menu-instructions" hidden>
+        <div class="instructions-heading"><span class="menu-kicker"><span></span> FLIGHT SCHOOL / 01</span><button type="button" class="menu-back" id="menu-back" aria-label="Back to main menu">← BACK</button></div>
+        <h2>Easy does it.</h2>
+        <p class="instructions-lead">A good delivery is all about a gentle hand and a clear route.</p>
+        <div class="instruction-list">
+          <div class="instruction-item"><span class="instruction-number">01</span><div><strong>Find your bearings</strong><p>Steer around rooftops. They’re no-fly zones, so give them room.</p></div><div class="instruction-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><small>OR ARROWS</small></div></div>
+          <div class="instruction-item"><span class="instruction-number">02</span><div><strong>Pick up with care</strong><p>Reach the pickup circle and press E, or tap LAND / PICK UP, to collect.</p></div><kbd class="action-key">E</kbd></div>
+          <div class="instruction-item"><span class="instruction-number">03</span><div><strong>Bring it home</strong><p>Follow the route and press E at the drop zone. Deliveries top up your battery.</p></div><span class="instruction-symbol">↗</span></div>
+          <div class="instruction-item"><span class="instruction-number">04</span><div><strong>Save a little juice</strong><p>Boost for a burst of speed, but keep an eye on your battery.</p></div><kbd class="shift-key">SHIFT</kbd></div>
+        </div>
+        <button class="menu-play instruction-play" id="instructions-play-button" type="button"><span>GOT IT — LET’S FLY</span><b>↗</b></button>
+      </div>
+    </div>
+    <footer class="menu-footer"><span>DELIVERED WITH A LITTLE HEART.</span><span>H-04 <i></i> AIRWORTHY</span></footer>
+  </section>
   <main class="game-shell">
     <header class="topbar">
       <a class="wordmark" href="#game" aria-label="Parcel Pilot home">

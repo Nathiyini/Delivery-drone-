@@ -3,6 +3,11 @@
 
   const canvas = document.querySelector("#game-canvas");
   const context = canvas.getContext("2d");
+  const menu = document.querySelector("#main-menu");
+  const menuBackdrop = document.querySelector("#menu-backdrop");
+  const menuScene = document.querySelector("#menu-scene");
+  const menuHome = document.querySelector("#menu-home");
+  const menuInstructions = document.querySelector("#menu-instructions");
   const world = { width: 960, height: 620 };
   const keys = new Set();
   const heldPointers = new Set();
@@ -46,7 +51,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -104,7 +109,7 @@
   }
 
   function interact() {
-    if (state.paused || state.ended) return;
+    if (!state.started || state.paused || state.ended) return;
     const order = currentOrder();
     const pad = state.carrying ? order.dropPos : order.pickupPos;
     if (distanceTo(pad) > 42) {
@@ -149,7 +154,7 @@
   }
 
   function togglePause() {
-    if (state.ended) return;
+    if (!state.started || state.ended) return;
     state.paused = !state.paused;
     ui.pause.classList.toggle("paused", state.paused);
     ui.pause.setAttribute("aria-label", state.paused ? "Resume game" : "Pause game");
@@ -171,7 +176,7 @@
   }
 
   function update(delta) {
-    if (state.paused || state.ended) return;
+    if (!state.started || state.paused || state.ended) return;
     state.time = Math.max(0, state.time - delta);
     if (state.time <= 0) { finish(false); return; }
     const boost = (keys.has("shift") || heldPointers.has("boost")) && state.battery > 1;
@@ -458,6 +463,8 @@
 
   function reset() {
     state = makeState();
+    state.started = true;
+    menu.hidden = true;
     ui.end.hidden = true;
     ui.pause.disabled = false;
     ui.pause.classList.remove("paused");
@@ -467,6 +474,13 @@
     setOrder(0);
     updateTelemetry(0);
     showToast("SHIFT OPEN · COLLECT YOUR FIRST PARCEL");
+  }
+
+  function showInstructions(show) {
+    menuHome.hidden = show;
+    menuInstructions.hidden = !show;
+    menu.classList.toggle("showing-instructions", show);
+    (show ? document.querySelector("#menu-back") : document.querySelector("#instructions-button")).focus();
   }
 
   window.addEventListener("keydown", (event) => {
@@ -491,6 +505,10 @@
   document.querySelector("#action-control").addEventListener("click", interact);
   document.querySelector("#pause-button").addEventListener("click", togglePause);
   document.querySelector("#restart-button").addEventListener("click", reset);
+  document.querySelector("#play-button").addEventListener("click", reset);
+  document.querySelector("#instructions-play-button").addEventListener("click", reset);
+  document.querySelector("#instructions-button").addEventListener("click", () => showInstructions(true));
+  document.querySelector("#menu-back").addEventListener("click", () => showInstructions(false));
   ui.sound.addEventListener("click", () => {
     ui.sound.classList.toggle("muted");
     ui.sound.setAttribute("aria-label", ui.sound.classList.contains("muted") ? "Sound off" : "Toggle sound");
@@ -500,5 +518,13 @@
   document.querySelector("#zoom-out").addEventListener("click", () => { zoom = Math.max(.8, +(zoom - .1).toFixed(1)); ui.zoomLevel.textContent = `${Math.round(zoom * 100)}%`; });
 
   reset();
+  state.started = false;
+  menu.hidden = false;
   requestAnimationFrame(frame);
+  requestAnimationFrame(() => {
+    drawMap();
+    const mapImage = `url("${canvas.toDataURL()}")`;
+    menuBackdrop.style.backgroundImage = mapImage;
+    menuScene.style.backgroundImage = `linear-gradient(#1b302c12, #1b302c12), ${mapImage}`;
+  });
 })();
