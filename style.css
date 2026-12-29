@@ -46,12 +46,12 @@ button { font: inherit; }
 .state-pip { width: 6px; height: 6px; margin-right: 5px; }
 .canvas-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 960 / 620; background: #d7e5cd; border: 1px solid #c5d3c4; box-shadow: 0 8px 26px #324b3610; }
 canvas { display: block; width: 100%; height: 100%; }
-.map-coordinate { position: absolute; z-index: 1; bottom: 11px; color: #3c5447; font-size: 8px; text-shadow: 0 1px 2px #e3eddb; pointer-events: none; }
+.map-coordinate { position: absolute; z-index: 1; bottom: 11px; color: #d6e7dc; font-size: 8px; text-shadow: 0 1px 3px #102426; pointer-events: none; }
 .coordinate-nw { top: 12px; bottom: auto; left: 13px; }
 .coordinate-se { right: 12px; }
-.map-coordinate span { color: #839180; }
+.map-coordinate span { color: #8ce9cf; }
 .map-coordinate i { display: inline-block; width: 16px; height: 1px; margin: 0 4px 2px; background: #758878; }
-.map-compass { position: absolute; right: 13px; top: 12px; display: flex; flex-direction: column; align-items: center; color: #546753; font: 9px var(--mono); }
+.map-compass { position: absolute; right: 13px; top: 12px; display: flex; flex-direction: column; align-items: center; color: #d6e7dc; font: 9px var(--mono); text-shadow: 0 1px 3px #102426; }
 .map-compass b { font-size: 18px; line-height: 15px; font-weight: 400; }
 .map-footer { display: flex; align-items: center; justify-content: space-between; height: 42px; border-bottom: 1px solid #cfd9d0; }
 .map-legend { display: flex; gap: 18px; color: #65756d; font-size: 8px; }

@@ -585,11 +585,9 @@
   reset();
   state.started = false;
   menu.hidden = false;
+  drawMap();
+  const mapImage = `url("${canvas.toDataURL()}")`;
+  menuBackdrop.style.backgroundImage = mapImage;
+  menuScene.style.backgroundImage = `linear-gradient(#1b302c12, #1b302c12), ${mapImage}`;
   requestAnimationFrame(frame);
-  requestAnimationFrame(() => {
-    drawMap();
-    const mapImage = `url("${canvas.toDataURL()}")`;
-    menuBackdrop.style.backgroundImage = mapImage;
-    menuScene.style.backgroundImage = `linear-gradient(#1b302c12, #1b302c12), ${mapImage}`;
-  });
 })();
