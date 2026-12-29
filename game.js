@@ -43,6 +43,7 @@
   let lastFrame = 0;
   let toastTimer;
   let zoom = 1;
+  let audioContext = null;
 
   function makeState() {
     return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, trail: [], particles: [], heading: 90 };
@@ -84,6 +85,24 @@
 
   function distanceTo(target) { return Math.hypot(state.x - target[0], state.y - target[1]); }
 
+  function playTone(frequency, duration, delay = 0) {
+    if (ui.sound.classList.contains("muted")) return;
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    audioContext = audioContext || new AudioContext();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const start = audioContext.currentTime + delay;
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(.055, start);
+    gain.gain.exponentialRampToValueAtTime(.001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
   function interact() {
     if (state.paused || state.ended) return;
     const order = currentOrder();
@@ -96,6 +115,7 @@
       state.carrying = true;
       ui.pickupCheck.classList.add("complete");
       showToast("PARCEL ON BOARD · NICE AND EASY");
+      playTone(520, .16);
       for (let count = 0; count < 10; count++) addParticle(state.x, state.y, "#e5a945");
     } else {
       state.carrying = false;
@@ -105,6 +125,8 @@
       ui.delivered.textContent = String(state.delivered);
       ui.dropCheck.classList.add("complete");
       showToast("DELIVERED · +$" + (35 + Math.max(0, Math.round(state.time / 3))) + " · BATTERY +24%");
+      playTone(660, .14);
+      playTone(880, .2, .12);
       for (let count = 0; count < 18; count++) addParticle(state.x, state.y, count % 2 ? "#e36142" : "#d6e879");
       if (state.delivered >= 3) {
         finish(true);
@@ -466,11 +488,13 @@
   ui.boostControl.addEventListener("pointerdown", (event) => { event.preventDefault(); ui.boostControl.setPointerCapture(event.pointerId); heldPointers.add("boost"); });
   ui.boostControl.addEventListener("pointerup", () => heldPointers.delete("boost"));
   ui.boostControl.addEventListener("pointercancel", () => heldPointers.delete("boost"));
+  document.querySelector("#action-control").addEventListener("click", interact);
   document.querySelector("#pause-button").addEventListener("click", togglePause);
   document.querySelector("#restart-button").addEventListener("click", reset);
   ui.sound.addEventListener("click", () => {
     ui.sound.classList.toggle("muted");
     ui.sound.setAttribute("aria-label", ui.sound.classList.contains("muted") ? "Sound off" : "Toggle sound");
+    if (!ui.sound.classList.contains("muted")) playTone(660, .1);
   });
   document.querySelector("#zoom-in").addEventListener("click", () => { zoom = Math.min(1.2, +(zoom + .1).toFixed(1)); ui.zoomLevel.textContent = `${Math.round(zoom * 100)}%`; });
   document.querySelector("#zoom-out").addEventListener("click", () => { zoom = Math.max(.8, +(zoom - .1).toFixed(1)); ui.zoomLevel.textContent = `${Math.round(zoom * 100)}%`; });
