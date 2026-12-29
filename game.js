@@ -42,11 +42,19 @@
   const levelTwoBuildings = buildings.map((building) => building.index === 6
     ? { ...building, x: 510, y: 224, w: 124, h: 124, landmark: true }
     : building);
+  const levelThreeBarriers = [
+    { x: 302, y: 166, w: 108, h: 14, tone: "#f09a72", barrier: true, index: 20 },
+    { x: 382, y: 220, w: 88, h: 14, tone: "#8ce9cf", barrier: true, index: 21 },
+    { x: 530, y: 345, w: 105, h: 15, tone: "#d7e879", barrier: true, index: 22 },
+    { x: 603, y: 402, w: 88, h: 15, tone: "#f09a72", barrier: true, index: 23 }
+  ];
+  const levelThreeBuildings = [...levelTwoBuildings, ...levelThreeBarriers];
   const staticObstacles = [
     { x: 329, y: 198, radius: 11, tone: "#f09a72" },
     { x: 566, y: 381, radius: 11, tone: "#8ce9cf" },
     { x: 671, y: 285, radius: 11, tone: "#d7e879" }
   ];
+  const levelThreeStaticObstacles = [{ ...staticObstacles[0], x: 566, y: 198 }];
   const orders = [
     { person: "Mina Chen", address: "14 Willow Walk", pickup: "Corner Supply", drop: "Willow House", parcel: "Fresh bread + jam", pickupPos: [194, 383], dropPos: [795, 186], priority: "STANDARD" },
     { person: "Theo Park", address: "6 Orchard Lane", pickup: "Sunday Market", drop: "Orchard Cottage", parcel: "Garden seeds + twine", pickupPos: [473, 183], dropPos: [118, 380], priority: "GENTLE" },
@@ -59,6 +67,11 @@
     { person: "Ravi Kim", address: "5 Lumen Plaza", pickup: "Neon Pantry", drop: "Lumen Residences", parcel: "Night-shift supper", pickupPos: [688, 382], dropPos: [824, 383], priority: "HOT" },
     { person: "Zoe Alvarez", address: "12 Cloudline Ave", pickup: "Cloudline Kiosk", drop: "Cloudline Tower", parcel: "Repair parts", pickupPos: [229, 188], dropPos: [477, 381], priority: "STANDARD" }
   ];
+  const levelThreeOrders = [
+    { person: "Milo Brooks", address: "41 Switchback Way", pickup: "Narrowgate Deli", drop: "Westline Flats", parcel: "Hot cocoa + rolls", pickupPos: [473, 183], dropPos: [118, 380], priority: "HOT" },
+    { person: "Sana Iqbal", address: "7 Crosswind Court", pickup: "Crosswind Pantry", drop: "Eastline Tower", parcel: "Med kit refill", pickupPos: [688, 382], dropPos: [824, 383], priority: "URGENT" },
+    { person: "Leo Tan", address: "16 Signal Row", pickup: "Signal Kiosk", drop: "Signal House", parcel: "Fresh batteries", pickupPos: [229, 188], dropPos: [477, 381], priority: "STANDARD" }
+  ];
   const patrolRoutes = [
     { axis: "x", fixed: 197, min: 366, max: 429, speed: 29, phase: 7, radius: 12, tone: "#f09a72" },
     { axis: "y", fixed: 464, min: 228, max: 339, speed: 35, phase: 49, radius: 12, tone: "#8ce9cf" },
@@ -66,6 +79,7 @@
   ];
   const levelOneCoins = [[234, 300], [464, 245], [671, 345]];
   const levelTwoCoins = [[234, 300], [671, 345], [234, 381]];
+  const levelThreeCoins = [[234, 300], [234, 381], [925, 300]];
   const houseColors = ["#e6bb86", "#e4d7ac", "#c9d9c1"];
   let state;
   let lastFrame = 0;
@@ -88,7 +102,8 @@
     ui.parcel.textContent = order.parcel;
     ui.priority.textContent = order.priority;
     ui.levelNumber.textContent = String(state.level).padStart(2, "0");
-    ui.mapArea.innerHTML = state.level === 2 ? "NEON CORE <span>/</span> SKYBRIDGE" : "SUNNYVALE <span>/</span> NORTH LOOP";
+    ui.mapArea.innerHTML = state.level === 3 ? "NIGHTLINE <span>/</span> UPPER RING"
+      : state.level === 2 ? "NEON CORE <span>/</span> SKYBRIDGE" : "SUNNYVALE <span>/</span> NORTH LOOP";
     updateDestinationCount();
     updateCoinCount();
     ui.pickupCheck.classList.remove("complete");
@@ -96,8 +111,8 @@
     updateHint();
   }
 
-  function beginLevelTwo() {
-    state.level = 2;
+  function beginLevel(level) {
+    state.level = level;
     state.ended = false;
     state.levelComplete = false;
     state.paused = false;
@@ -123,7 +138,7 @@
     ui.delivered.textContent = "0";
     setOrder(0);
     updateTelemetry(0);
-    showToast("LEVEL 2 · SKYLINE PATROL ONLINE");
+    showToast(level === 2 ? "LEVEL 2 · SKYLINE PATROL ONLINE" : "LEVEL 3 · NARROW ROUTES AHEAD");
     playTone(784, .16);
     playTone(988, .2, .14);
   }
@@ -133,7 +148,10 @@
     return levelOrders[state.orderIndex % levelOrders.length];
   }
 
-  function ordersForCurrentLevel() { return state.level === 2 ? levelTwoOrders : orders.slice(0, 3); }
+  function ordersForCurrentLevel() {
+    if (state.level === 3) return levelThreeOrders;
+    return state.level === 2 ? levelTwoOrders : orders.slice(0, 3);
+  }
 
   function updateDestinationCount() {
     ui.destinationCount.textContent = `${String(Math.max(0, 3 - state.delivered)).padStart(2, "0")} DESTINATIONS`;
@@ -144,17 +162,23 @@
     ui.coinCount.textContent = `COINS ${collected}/3`;
   }
 
-  function coinPositionsForLevel() { return state.level === 2 ? levelTwoCoins : levelOneCoins; }
+  function coinPositionsForLevel() {
+    if (state.level === 3) return levelThreeCoins;
+    return state.level === 2 ? levelTwoCoins : levelOneCoins;
+  }
+
+  function staticObstaclesForLevel() { return state.level === 3 ? levelThreeStaticObstacles : staticObstacles; }
 
   function movingObstaclePositions() {
-    if (state.level !== 2) return [];
+    if (state.level < 2) return [];
     return patrolRoutes.map((route) => {
       const span = route.max - route.min;
       const cycle = (state.elapsed * route.speed + route.phase) % (span * 2);
       const offset = cycle <= span ? cycle : span * 2 - cycle;
+      const fixed = state.level === 3 && route.axis === "y" ? 671 : route.fixed;
       return {
-        x: route.axis === "x" ? route.min + offset : route.fixed,
-        y: route.axis === "y" ? route.min + offset : route.fixed,
+        x: route.axis === "x" ? route.min + offset : fixed,
+        y: route.axis === "y" ? route.min + offset : fixed,
         radius: route.radius,
         tone: route.tone
       };
@@ -257,16 +281,18 @@
     state.levelComplete = true;
     ui.end.hidden = false;
     ui.endStamp.textContent = `LEVEL 0${state.level} COMPLETE`;
-    ui.endTitle.textContent = state.level === 1 ? "North Loop complete." : "Skyline secured.";
+    ui.endTitle.textContent = state.level === 1 ? "North Loop complete."
+      : state.level === 2 ? "Skyline secured." : "Nightline mastered.";
     const coins = state.coinsCollected.filter(Boolean).length;
     ui.endCopy.textContent = `3 deliveries · ${coins}/3 coins · ${state.score} points · $${state.earnings} earned.`;
-    ui.restart.textContent = state.level === 1 ? "CONTINUE TO LEVEL 2 ↗" : "FLY THE CITY AGAIN ↗";
+    ui.restart.textContent = state.level === 1 ? "CONTINUE TO LEVEL 2 ↗"
+      : state.level === 2 ? "CONTINUE TO LEVEL 3 ↗" : "FLY THE CITY AGAIN ↗";
     ui.state.textContent = `LEVEL 0${state.level} COMPLETE`;
     ui.pause.disabled = true;
   }
 
   function continueFromEnd() {
-    if (state.levelComplete && state.level === 1) beginLevelTwo();
+    if (state.levelComplete && state.level < 3) beginLevel(state.level + 1);
     else reset();
   }
 
@@ -289,7 +315,8 @@
   function collides(x, y) {
     const radius = 11;
     if (x < radius + 5 || x > world.width - radius - 5 || y < radius + 5 || y > world.height - radius - 5) return true;
-    const activeBuildings = state.level === 2 ? levelTwoBuildings : buildings;
+    const activeBuildings = state.level === 3 ? levelThreeBuildings
+      : state.level === 2 ? levelTwoBuildings : buildings;
     const hitsBuilding = activeBuildings.some((building) => {
       const closestX = Math.max(building.x, Math.min(x, building.x + building.w));
       const closestY = Math.max(building.y, Math.min(y, building.y + building.h));
@@ -640,7 +667,7 @@
   }
 
   function drawMovingObstacles() {
-    if (state.level !== 2) return;
+    if (state.level < 2) return;
     patrolRoutes.forEach((route) => {
       context.save();
       context.strokeStyle = route.tone;
@@ -687,8 +714,25 @@
   }
 
   function drawBuildings() {
-    const activeBuildings = state.level === 2 ? levelTwoBuildings : buildings;
+    const activeBuildings = state.level === 3 ? levelThreeBuildings
+      : state.level === 2 ? levelTwoBuildings : buildings;
     activeBuildings.forEach((building) => {
+      if (building.barrier) {
+        context.fillStyle = "#172a2c";
+        roundRect(context, building.x, building.y, building.w, building.h, 3); context.fill();
+        context.strokeStyle = building.tone;
+        context.lineWidth = 1;
+        context.stroke();
+        context.fillStyle = building.tone;
+        for (let light = building.x + 7; light < building.x + building.w - 4; light += 15) {
+          context.fillRect(light, building.y + 5, 4, 4);
+        }
+        context.fillStyle = "#f0f3db";
+        context.font = "6px 'DM Mono', monospace";
+        context.textAlign = "center";
+        context.fillText("GATE", building.x + building.w / 2, building.y + building.h - 2);
+        return;
+      }
       const roofColors = ["#31535a", "#45435b", "#385b4d"];
       const accentColors = ["#8ce9cf", "#f09a72", "#d7e879"];
       const accent = accentColors[building.tone];
