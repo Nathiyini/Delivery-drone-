@@ -24,7 +24,7 @@
     endCopy: document.querySelector("#end-copy"), pause: document.querySelector("#pause-button"), boostControl: document.querySelector("#boost-control"),
     zoomLevel: document.querySelector("#zoom-level"), sound: document.querySelector("#sound-button"),
     levelNumber: document.querySelector("#level-number"), mapArea: document.querySelector("#map-area"), restart: document.querySelector("#restart-button"),
-    destinationCount: document.querySelector("#destination-count")
+    destinationCount: document.querySelector("#destination-count"), coinCount: document.querySelector("#coin-count")
   };
 
   const lots = [
@@ -64,6 +64,8 @@
     { axis: "y", fixed: 464, min: 228, max: 339, speed: 35, phase: 49, radius: 12, tone: "#8ce9cf" },
     { axis: "x", fixed: 381, min: 286, max: 414, speed: 25, phase: 83, radius: 12, tone: "#d7e879" }
   ];
+  const levelOneCoins = [[234, 300], [464, 245], [671, 345]];
+  const levelTwoCoins = [[234, 300], [671, 345], [234, 381]];
   const houseColors = ["#e6bb86", "#e4d7ac", "#c9d9c1"];
   let state;
   let lastFrame = 0;
@@ -72,7 +74,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, score: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, health: 100, damageFlash: 0, time: 90, elapsed: 0, level: 1, delivered: 0, earnings: 0, score: 0, coinsCollected: [false, false, false], orderIndex: 0, carrying: false, paused: false, ended: false, levelComplete: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -88,6 +90,7 @@
     ui.levelNumber.textContent = String(state.level).padStart(2, "0");
     ui.mapArea.innerHTML = state.level === 2 ? "NEON CORE <span>/</span> SKYBRIDGE" : "SUNNYVALE <span>/</span> NORTH LOOP";
     updateDestinationCount();
+    updateCoinCount();
     ui.pickupCheck.classList.remove("complete");
     ui.dropCheck.classList.remove("complete");
     updateHint();
@@ -95,6 +98,15 @@
 
   function beginLevelTwo() {
     state.level = 2;
+    state.ended = false;
+    state.levelComplete = false;
+    state.paused = false;
+    state.coinsCollected = [false, false, false];
+    ui.end.hidden = true;
+    ui.pause.disabled = false;
+    ui.pause.classList.remove("paused");
+    ui.pause.setAttribute("aria-label", "Pause game");
+    ui.pause.title = "Pause game";
     state.orderIndex = 0;
     state.delivered = 0;
     state.carrying = false;
@@ -126,6 +138,13 @@
   function updateDestinationCount() {
     ui.destinationCount.textContent = `${String(Math.max(0, 3 - state.delivered)).padStart(2, "0")} DESTINATIONS`;
   }
+
+  function updateCoinCount() {
+    const collected = state.coinsCollected.filter(Boolean).length;
+    ui.coinCount.textContent = `COINS ${collected}/3`;
+  }
+
+  function coinPositionsForLevel() { return state.level === 2 ? levelTwoCoins : levelOneCoins; }
 
   function movingObstaclePositions() {
     if (state.level !== 2) return [];
@@ -211,8 +230,7 @@
       playTone(880, .2, .12);
       for (let count = 0; count < 18; count++) addParticle(state.x, state.y, count % 2 ? "#e36142" : "#d6e879");
       if (state.delivered >= 3) {
-        if (state.level === 1) beginLevelTwo();
-        else finish(true);
+        completeLevel();
         return;
       }
       state.orderIndex += 1;
@@ -223,13 +241,33 @@
 
   function finish(won, reason = "time") {
     state.ended = true;
+    state.levelComplete = false;
     ui.end.hidden = false;
     ui.endStamp.textContent = won ? "LEVEL 02 COMPLETE" : reason === "damage" ? "AIRCRAFT DOWN" : `LEVEL 0${state.level} ENDED`;
     ui.endTitle.textContent = won ? "Skyline secured." : reason === "damage" ? "Hull compromised." : "Time's up, Pilot.";
-    ui.endCopy.textContent = won ? `Six parcels home. ${state.score} points · $${state.earnings} earned.` : `You delivered ${state.delivered} of 3 this level. ${state.score} points · $${state.earnings} earned.`;
+    const coins = state.coinsCollected.filter(Boolean).length;
+    ui.endCopy.textContent = won ? `Six parcels home. ${state.score} points · ${coins}/3 coins · $${state.earnings} earned.` : `You delivered ${state.delivered} of 3 this level. ${state.score} points · ${coins}/3 coins · $${state.earnings} earned.`;
     ui.restart.textContent = won ? "FLY THE CITY AGAIN ↗" : "RESTART LEVEL 1 ↗";
     ui.state.textContent = won ? "SHIFT COMPLETE" : "FLIGHT WINDOW CLOSED";
     ui.pause.disabled = true;
+  }
+
+  function completeLevel() {
+    state.ended = true;
+    state.levelComplete = true;
+    ui.end.hidden = false;
+    ui.endStamp.textContent = `LEVEL 0${state.level} COMPLETE`;
+    ui.endTitle.textContent = state.level === 1 ? "North Loop complete." : "Skyline secured.";
+    const coins = state.coinsCollected.filter(Boolean).length;
+    ui.endCopy.textContent = `3 deliveries · ${coins}/3 coins · ${state.score} points · $${state.earnings} earned.`;
+    ui.restart.textContent = state.level === 1 ? "CONTINUE TO LEVEL 2 ↗" : "FLY THE CITY AGAIN ↗";
+    ui.state.textContent = `LEVEL 0${state.level} COMPLETE`;
+    ui.pause.disabled = true;
+  }
+
+  function continueFromEnd() {
+    if (state.levelComplete && state.level === 1) beginLevelTwo();
+    else reset();
   }
 
   function togglePause() {
@@ -328,7 +366,21 @@
       particle.vy *= .96;
       return particle.life > 0;
     });
+    collectCoins();
     updateTelemetry(currentSpeed);
+  }
+
+  function collectCoins() {
+    coinPositionsForLevel().forEach((position, index) => {
+      if (state.coinsCollected[index] || distanceTo(position) > 20) return;
+      state.coinsCollected[index] = true;
+      state.score += 100;
+      state.earnings += 10;
+      updateCoinCount();
+      showToast("COIN BONUS · +100 PTS · +$10");
+      playTone(1046, .12);
+      for (let count = 0; count < 8; count++) addParticle(position[0], position[1], "#f2c65d");
+    });
   }
 
   function updateTelemetry(speed) {
@@ -375,6 +427,7 @@
     drawMovingObstacles();
     drawRoute();
     drawPads();
+    drawCoins();
     drawBuildings();
     drawTrees();
     drawParticles();
@@ -507,6 +560,30 @@
           : `DROP ${String(index + 1).padStart(2, "0")}`;
       const opacity = completed ? .72 : current ? state.carrying ? .96 : .62 : .46;
       drawLandingPad(destination.dropPos, tone, label, opacity, true);
+    });
+  }
+
+  function drawCoins() {
+    coinPositionsForLevel().forEach((position, index) => {
+      if (state.coinsCollected[index]) return;
+      const bob = Math.sin(performance.now() / 220 + index) * 2;
+      context.save();
+      context.translate(position[0], position[1] + bob);
+      context.fillStyle = "#f2c65d";
+      context.globalAlpha = .2;
+      context.beginPath(); context.arc(0, 0, 16, 0, Math.PI * 2); context.fill();
+      context.globalAlpha = .96;
+      context.fillStyle = "#e5ad3e";
+      roundRect(context, -6, -8, 12, 16, 5); context.fill();
+      context.strokeStyle = "#fff0ae"; context.lineWidth = 1; context.stroke();
+      context.fillStyle = "#fff3c7";
+      context.font = "600 9px 'DM Mono', monospace";
+      context.textAlign = "center";
+      context.fillText("$", 0, 3);
+      context.fillStyle = "#f5e9c2";
+      context.font = "6px 'DM Mono', monospace";
+      context.fillText("+100", 0, 20);
+      context.restore();
     });
   }
 
@@ -793,7 +870,7 @@
   ui.boostControl.addEventListener("pointercancel", () => heldPointers.delete("boost"));
   document.querySelector("#action-control").addEventListener("click", interact);
   document.querySelector("#pause-button").addEventListener("click", togglePause);
-  document.querySelector("#restart-button").addEventListener("click", reset);
+  document.querySelector("#restart-button").addEventListener("click", continueFromEnd);
   document.querySelector("#play-button").addEventListener("click", reset);
   document.querySelector("#instructions-play-button").addEventListener("click", reset);
   document.querySelector("#instructions-button").addEventListener("click", () => showInstructions(true));

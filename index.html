@@ -45,7 +45,7 @@
           <div class="instruction-item"><span class="instruction-number">02</span><div><strong>Pick up with care</strong><p>Reach the pickup circle and press E, or tap LAND / PICK UP, to collect.</p></div><kbd class="action-key">E</kbd></div>
           <div class="instruction-item"><span class="instruction-number">03</span><div><strong>Bring it home</strong><p>Follow the route and press E at the drop zone. Deliveries top up your battery.</p></div><span class="instruction-symbol">↗</span></div>
           <div class="instruction-item"><span class="instruction-number">04</span><div><strong>Protect the hull</strong><p>Collisions damage the drone. Deliveries repair a little hull.</p></div><span class="instruction-symbol">+</span></div>
-          <div class="instruction-item"><span class="instruction-number">05</span><div><strong>Save a little juice</strong><p>Boost for a burst of speed, but keep an eye on your battery.</p></div><kbd class="shift-key">SHIFT</kbd></div>
+          <div class="instruction-item"><span class="instruction-number">05</span><div><strong>Save a little juice</strong><p>Boost for speed and collect coins for bonus points.</p></div><kbd class="shift-key">SHIFT</kbd></div>
         </div>
         <button class="menu-play instruction-play" id="instructions-play-button" type="button"><span>GOT IT — LET’S FLY</span><b>↗</b></button>
       </div>
@@ -71,11 +71,11 @@
     <section class="game-layout" id="game" aria-label="Drone delivery game">
       <div class="play-column">
         <div class="map-toolbar">
-          <div class="map-heading"><span class="eyebrow">LIVE FLIGHT MAP</span><span class="map-area" id="map-area">SUNNYVALE <span>/</span> NORTH LOOP</span><span class="destination-count" id="destination-count">03 DESTINATIONS</span></div>
+          <div class="map-heading"><span class="eyebrow">LIVE FLIGHT MAP</span><span class="map-area" id="map-area">SUNNYVALE <span>/</span> NORTH LOOP</span><span class="destination-count" id="destination-count">03 DESTINATIONS</span><span class="coin-count" id="coin-count">COINS 0/3</span></div>
           <div class="flight-state"><span class="state-pip"></span><span id="flight-state">READY FOR DISPATCH</span></div>
         </div>
         <div class="canvas-frame">
-          <canvas id="game-canvas" width="960" height="620" aria-label="Top-down neighborhood flight map with multiple numbered delivery destinations."></canvas>
+          <canvas id="game-canvas" width="960" height="620" aria-label="Top-down neighborhood flight map with delivery destinations and collectible bonus coins."></canvas>
           <div class="map-coordinate coordinate-nw">37°24'18"N <span>·</span> 122°02'11"W</div>
           <div class="map-coordinate coordinate-se">ALT <span id="altitude">12</span> M <i></i> HDG <span id="heading">090</span>°</div>
           <div class="map-compass"><span>N</span><b>↑</b></div>
