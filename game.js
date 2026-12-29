@@ -268,23 +268,29 @@
   }
 
   function drawGround() {
-    context.fillStyle = "#dbe9d1";
+    context.fillStyle = "#142629";
     context.fillRect(0, 0, world.width, world.height);
-    for (let index = 0; index < 130; index++) {
+    context.strokeStyle = "#48a6a044";
+    context.lineWidth = 1;
+    for (let x = 28; x < world.width; x += 32) {
+      context.beginPath(); context.moveTo(x, 14); context.lineTo(x, world.height - 14); context.stroke();
+    }
+    for (let y = 16; y < world.height; y += 32) {
+      context.beginPath(); context.moveTo(25, y); context.lineTo(world.width - 18, y); context.stroke();
+    }
+    for (let index = 0; index < 72; index++) {
       const x = (index * 173 + 41) % world.width;
       const y = (index * 97 + 33) % world.height;
-      context.fillStyle = index % 3 === 0 ? "#bfd7ae55" : "#f4f0d744";
-      context.beginPath();
-      context.ellipse(x, y, 15 + index % 11, 5 + index % 4, .4, 0, Math.PI * 2);
-      context.fill();
+      context.fillStyle = index % 3 === 0 ? "#e3614280" : "#d7e87970";
+      context.beginPath(); context.arc(x, y, index % 4 === 0 ? 1.5 : 1, 0, Math.PI * 2); context.fill();
     }
-    context.fillStyle = "#c8d8bc";
+    context.fillStyle = "#294340";
     context.fillRect(0, 0, world.width, 14);
     context.fillRect(0, world.height - 14, world.width, 14);
   }
 
   function drawRoads() {
-    context.fillStyle = "#d5d4c3";
+    context.fillStyle = "#203637";
     context.fillRect(0, 185, world.width, 25);
     context.fillRect(0, 370, world.width, 22);
     context.fillRect(0, 0, 25, world.height);
@@ -292,8 +298,9 @@
     context.fillRect(454, 0, 20, world.height);
     context.fillRect(660, 0, 22, world.height);
     context.fillRect(916, 0, 18, world.height);
-    context.strokeStyle = "#f7f2de";
-    context.lineWidth = 1.4;
+    context.strokeStyle = "#8ce9cf";
+    context.lineWidth = 1;
+    context.globalAlpha = .42;
     context.setLineDash([11, 10]);
     for (const x of [234, 464, 671, 925]) {
       context.beginPath(); context.moveTo(x, 0); context.lineTo(x, world.height); context.stroke();
@@ -301,26 +308,41 @@
     context.beginPath(); context.moveTo(0, 197); context.lineTo(world.width, 197); context.stroke();
     context.beginPath(); context.moveTo(0, 381); context.lineTo(world.width, 381); context.stroke();
     context.setLineDash([]);
-    context.fillStyle = "#bdc9a9";
+    context.globalAlpha = 1;
+    context.fillStyle = "#d7e879";
+    context.globalAlpha = .55;
     context.fillRect(0, 210, world.width, 2);
     context.fillRect(0, 394, world.width, 2);
+    context.globalAlpha = 1;
+    context.fillStyle = "#142629";
+    for (const [x, y] of [[225, 185], [454, 185], [660, 185], [225, 370], [454, 370], [660, 370]]) {
+      context.fillRect(x - 3, y + 2, 25, 3);
+      context.fillRect(x - 3, y + 15, 25, 3);
+    }
   }
 
   function drawLots() {
     lots.forEach((lot, index) => {
-      context.fillStyle = ["#c6d8b8", "#d0ddb7", "#c4d9c0"][lot.tone];
-      roundRect(context, lot.x, lot.y, lot.w, lot.h, 9); context.fill();
-      context.strokeStyle = "#b3c9a7"; context.lineWidth = 1; context.stroke();
+      context.fillStyle = ["#1b3030", "#203236", "#1c3433"][lot.tone];
+      roundRect(context, lot.x, lot.y, lot.w, lot.h, 8); context.fill();
+      context.strokeStyle = "#41605a"; context.lineWidth = 1; context.stroke();
       if (index % 4 === 1) {
-        context.fillStyle = "#bdd7c4";
-        roundRect(context, lot.x + 19, lot.y + 20, 33, 22, 7); context.fill();
-        context.fillStyle = "#e1ead0";
-        context.fillRect(lot.x + 24, lot.y + 26, 23, 3);
+        context.fillStyle = "#d7e879";
+        context.globalAlpha = .18;
+        context.beginPath(); context.arc(lot.x + 37, lot.y + 33, 18, 0, Math.PI * 2); context.fill();
+        context.globalAlpha = 1;
+        context.strokeStyle = "#d7e879";
+        context.lineWidth = 1;
+        context.beginPath(); context.arc(lot.x + 37, lot.y + 33, 10, 0, Math.PI * 2); context.stroke();
+        context.fillStyle = "#d7e879";
+        context.fillRect(lot.x + 35, lot.y + 31, 4, 4);
       }
-      context.fillStyle = "#b8ceaa";
+      context.fillStyle = "#8ce9cf";
+      context.globalAlpha = .58;
       for (let dot = 0; dot < 4; dot++) {
-        context.beginPath(); context.arc(lot.x + 12 + dot * 5, lot.y + lot.h - 10, 1, 0, Math.PI * 2); context.fill();
+        context.fillRect(lot.x + 12 + dot * 5, lot.y + lot.h - 8, 2, 2);
       }
+      context.globalAlpha = 1;
     });
   }
 
@@ -362,34 +384,52 @@
       context.setLineDash([]);
       context.fillStyle = tone;
       context.beginPath(); context.arc(position[0], position[1], 4, 0, Math.PI * 2); context.fill();
-      context.fillStyle = "#384c3f";
+      context.fillStyle = "#f0f3db";
       context.font = "500 8px 'DM Mono', monospace";
       context.textAlign = "center";
+      context.shadowColor = tone;
+      context.shadowBlur = 7;
       context.fillText(active ? state.carrying ? "DELIVER" : "COLLECT" : "PAD", position[0], position[1] + 39);
+      context.shadowBlur = 0;
       context.restore();
     }
   }
 
   function drawBuildings() {
     buildings.forEach((building) => {
-      const color = houseColors[building.tone];
-      context.fillStyle = "#45534a25";
-      roundRect(context, building.x + 4, building.y + 6, building.w, building.h, 5); context.fill();
-      context.fillStyle = color;
+      const roofColors = ["#31535a", "#45435b", "#385b4d"];
+      const accentColors = ["#8ce9cf", "#f09a72", "#d7e879"];
+      const accent = accentColors[building.tone];
+      context.fillStyle = "#07171999";
+      roundRect(context, building.x + 5, building.y + 7, building.w, building.h, 5); context.fill();
+      context.fillStyle = "#263b3b";
       roundRect(context, building.x, building.y, building.w, building.h, 5); context.fill();
-      context.strokeStyle = "#a59775"; context.lineWidth = 1; context.stroke();
-      context.fillStyle = "#f1e2bc";
-      roundRect(context, building.x + 7, building.y + 7, building.w - 14, building.h - 14, 3); context.fill();
-      context.fillStyle = ["#d7a975", "#c9b991", "#a4bf9e"][building.tone];
-      roundRect(context, building.x + 10, building.y + 9, building.w - 20, building.h - 18, 3); context.fill();
+      context.strokeStyle = accent; context.globalAlpha = .68; context.lineWidth = 1; context.stroke();
+      context.globalAlpha = 1;
+      context.fillStyle = roofColors[building.tone];
+      roundRect(context, building.x + 5, building.y + 5, building.w - 10, building.h - 10, 3); context.fill();
+      context.strokeStyle = "#a6c7b5"; context.globalAlpha = .3; context.stroke(); context.globalAlpha = 1;
       const centerX = building.x + building.w / 2;
       const centerY = building.y + building.h / 2;
-      context.fillStyle = "#f4efdc";
-      context.fillRect(centerX - 7, building.y + 7, 14, 3);
-      context.fillRect(centerX - 7, building.y + building.h - 10, 14, 3);
-      context.fillRect(building.x + 7, centerY - 5, 3, 10);
-      context.fillRect(building.x + building.w - 10, centerY - 5, 3, 10);
-      context.fillStyle = "#aab797";
+      context.fillStyle = "#182c31";
+      roundRect(context, centerX - 13, centerY - 11, 26, 22, 3); context.fill();
+      context.strokeStyle = accent; context.globalAlpha = .7; context.stroke(); context.globalAlpha = 1;
+      context.fillStyle = accent;
+      context.globalAlpha = .75;
+      for (let window = 0; window < 3; window++) {
+        const offset = -10 + window * 10;
+        context.fillRect(building.x + 7, centerY + offset, 3, 4);
+        context.fillRect(building.x + building.w - 10, centerY + offset, 3, 4);
+        context.fillRect(centerX + offset, building.y + 7, 4, 3);
+        context.fillRect(centerX + offset, building.y + building.h - 10, 4, 3);
+      }
+      context.globalAlpha = 1;
+      context.strokeStyle = "#d7e879";
+      context.lineWidth = 1.5;
+      context.beginPath(); context.moveTo(centerX - 7, centerY); context.lineTo(centerX + 7, centerY); context.moveTo(centerX, centerY - 6); context.lineTo(centerX, centerY + 6); context.stroke();
+      context.fillStyle = "#d7e879";
+      context.beginPath(); context.arc(centerX, centerY, 2.5, 0, Math.PI * 2); context.fill();
+      context.fillStyle = "#d5e5d6";
       context.font = "7px 'DM Mono', monospace";
       context.textAlign = "center";
       context.fillText(String(12 + building.index * 3), centerX, centerY + 2);
@@ -399,12 +439,17 @@
   function drawTrees() {
     const positions = [[25,40],[213,45],[241,65],[434,42],[650,35],[680,188],[920,185],[207,355],[448,356],[677,353],[918,357],[25,399],[247,420],[479,403],[690,415],[913,398],[250,572],[464,580],[685,575],[910,577],[200,201],[430,205],[648,205],[907,204]];
     positions.forEach(([x, y], index) => {
-      context.fillStyle = "#9ba87c";
-      context.beginPath(); context.arc(x + 2, y + 3, 7, 0, Math.PI * 2); context.fill();
-      context.fillStyle = index % 3 === 0 ? "#799e72" : "#88a77b";
-      context.beginPath(); context.arc(x, y, 7, 0, Math.PI * 2); context.fill();
-      context.fillStyle = "#a5be8d";
-      context.beginPath(); context.arc(x - 2, y - 2, 3, 0, Math.PI * 2); context.fill();
+      const color = index % 3 === 0 ? "#8ce9cf" : "#d7e879";
+      context.fillStyle = "#07171980";
+      context.beginPath(); context.arc(x + 2, y + 3, 8, 0, Math.PI * 2); context.fill();
+      context.fillStyle = color;
+      context.globalAlpha = .18;
+      context.beginPath(); context.arc(x, y, 12, 0, Math.PI * 2); context.fill();
+      context.globalAlpha = .78;
+      context.beginPath(); context.arc(x, y, 5, 0, Math.PI * 2); context.fill();
+      context.globalAlpha = 1;
+      context.fillStyle = "#f1f3db";
+      context.beginPath(); context.arc(x, y, 1.5, 0, Math.PI * 2); context.fill();
     });
   }
 
@@ -427,27 +472,47 @@
     context.save();
     context.translate(state.x, state.y);
     context.rotate(state.heading * Math.PI / 180);
-    context.fillStyle = "#31473b35";
-    context.beginPath(); context.ellipse(2, 8, 15, 10, 0, 0, Math.PI * 2); context.fill();
-    context.strokeStyle = "#31473b"; context.lineWidth = 2.5; context.lineCap = "round";
-    context.beginPath(); context.moveTo(-9, -5); context.lineTo(-15, -12); context.moveTo(9, -5); context.lineTo(15, -12); context.moveTo(-9, 5); context.lineTo(-15, 12); context.moveTo(9, 5); context.lineTo(15, 12); context.stroke();
-    for (const [x, y] of [[-16, -13], [16, -13], [-16, 13], [16, 13]]) {
-      context.fillStyle = "#f2eee0"; context.strokeStyle = "#31473b"; context.lineWidth = 1.6;
-      context.beginPath(); context.ellipse(x, y, 6, 2.2, .4, 0, Math.PI * 2); context.fill(); context.stroke();
+    context.fillStyle = "#020c0da8";
+    context.beginPath(); context.ellipse(2, 8, 20, 15, 0, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = "#243b3d"; context.lineWidth = 5; context.lineCap = "round";
+    context.beginPath(); context.moveTo(-7, -5); context.lineTo(-17, -14); context.moveTo(7, -5); context.lineTo(17, -14); context.moveTo(-7, 5); context.lineTo(-17, 14); context.moveTo(7, 5); context.lineTo(17, 14); context.stroke();
+    context.strokeStyle = "#8ce9cf"; context.lineWidth = 1.25;
+    context.beginPath(); context.moveTo(-8, -5); context.lineTo(-16, -13); context.moveTo(8, -5); context.lineTo(16, -13); context.moveTo(-8, 5); context.lineTo(-16, 13); context.moveTo(8, 5); context.lineTo(16, 13); context.stroke();
+    const rotorSpin = performance.now() * .018;
+    for (const [x, y, color] of [[-17, -14, "#8ce9cf"], [17, -14, "#d7e879"], [-17, 14, "#d7e879"], [17, 14, "#8ce9cf"]]) {
+      context.fillStyle = color; context.globalAlpha = .16;
+      context.beginPath(); context.arc(x, y, 9, 0, Math.PI * 2); context.fill();
+      context.globalAlpha = 1;
+      context.strokeStyle = color; context.lineWidth = 1.5;
+      context.beginPath(); context.arc(x, y, 5.5, 0, Math.PI * 2); context.stroke();
+      context.save(); context.translate(x, y); context.rotate(rotorSpin * (x * y > 0 ? 1 : -1));
+      context.strokeStyle = "#e9f4e3"; context.lineWidth = 2; context.lineCap = "round";
+      context.beginPath(); context.moveTo(-4, 0); context.lineTo(4, 0); context.moveTo(0, -4); context.lineTo(0, 4); context.stroke();
+      context.restore();
     }
+    context.fillStyle = "#d7e879";
+    context.beginPath(); context.moveTo(-7, -8); context.lineTo(7, -8); context.lineTo(9, 4); context.lineTo(0, 10); context.lineTo(-9, 4); context.closePath(); context.fill();
+    context.fillStyle = "#20383a";
+    context.beginPath(); context.moveTo(-5, -6); context.lineTo(5, -6); context.lineTo(7, 3); context.lineTo(0, 7); context.lineTo(-7, 3); context.closePath(); context.fill();
+    context.fillStyle = "#8ce9cf";
+    roundRect(context, -4, -5, 8, 5, 2); context.fill();
     context.fillStyle = "#e36142";
-    roundRect(context, -9, -8, 18, 16, 5); context.fill();
-    context.fillStyle = "#f6ead0";
-    roundRect(context, -4, -4, 8, 8, 2); context.fill();
-    context.fillStyle = "#34483c";
-    context.beginPath(); context.arc(0, 0, 1.7, 0, Math.PI * 2); context.fill();
+    context.beginPath(); context.arc(0, 6, 2, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = "#f0f3db"; context.lineWidth = 1;
+    context.beginPath(); context.moveTo(0, -8); context.lineTo(0, -12); context.stroke();
+    context.fillStyle = "#e36142";
+    context.beginPath(); context.arc(0, -12, 1.5, 0, Math.PI * 2); context.fill();
     if (state.carrying) {
       context.fillStyle = "#d8a85f";
-      roundRect(context, -5, 10, 10, 8, 2); context.fill();
-      context.strokeStyle = "#a87643"; context.lineWidth = 1; context.stroke();
+      roundRect(context, -5, 11, 10, 8, 2); context.fill();
+      context.strokeStyle = "#f5d795"; context.lineWidth = 1; context.stroke();
+      context.strokeStyle = "#a87643"; context.beginPath(); context.moveTo(0, 12); context.lineTo(0, 18); context.stroke();
     }
     context.restore();
-    context.fillStyle = "#31473b";
+    context.fillStyle = "#f0f3db";
+    context.strokeStyle = "#102426";
+    context.lineWidth = 3;
+    context.strokeText("H-04", state.x, state.y - 24);
     context.font = "500 8px 'DM Mono', monospace";
     context.textAlign = "center";
     context.fillText("H-04", state.x, state.y - 23);
