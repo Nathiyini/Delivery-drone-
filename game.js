@@ -36,6 +36,11 @@
     const inset = index % 3 === 0 ? 13 : 17;
     return { x: lot.x + inset, y: lot.y + inset, w: lot.w - inset * 2, h: lot.h - inset * 2, tone: lot.tone, index };
   });
+  const staticObstacles = [
+    { x: 329, y: 198, radius: 11, tone: "#f09a72" },
+    { x: 566, y: 381, radius: 11, tone: "#8ce9cf" },
+    { x: 671, y: 285, radius: 11, tone: "#d7e879" }
+  ];
   const orders = [
     { person: "Mina Chen", address: "14 Willow Walk", pickup: "Corner Supply", drop: "Willow House", parcel: "Fresh bread + jam", pickupPos: [194, 383], dropPos: [795, 186], priority: "STANDARD" },
     { person: "Theo Park", address: "6 Orchard Lane", pickup: "Sunday Market", drop: "Orchard Cottage", parcel: "Garden seeds + twine", pickupPos: [473, 183], dropPos: [118, 380], priority: "GENTLE" },
@@ -51,7 +56,7 @@
   let audioContext = null;
 
   function makeState() {
-    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, trail: [], particles: [], heading: 90 };
+    return { x: 139, y: 190, vx: 0, vy: 0, battery: 100, time: 90, delivered: 0, earnings: 0, orderIndex: 0, carrying: false, paused: false, ended: false, started: false, collisionCooldown: 0, trail: [], particles: [], heading: 90 };
   }
 
   function setOrder(index) {
@@ -172,11 +177,25 @@
   function collides(x, y) {
     const radius = 11;
     if (x < radius + 5 || x > world.width - radius - 5 || y < radius + 5 || y > world.height - radius - 5) return true;
-    return buildings.some((building) => x + radius > building.x && x - radius < building.x + building.w && y + radius > building.y && y - radius < building.y + building.h);
+    const hitsBuilding = buildings.some((building) => {
+      const closestX = Math.max(building.x, Math.min(x, building.x + building.w));
+      const closestY = Math.max(building.y, Math.min(y, building.y + building.h));
+      return Math.hypot(x - closestX, y - closestY) < radius;
+    });
+    return hitsBuilding || staticObstacles.some((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) < radius + obstacle.radius);
+  }
+
+  function reportCollision() {
+    if (state.collisionCooldown > 0) return;
+    state.collisionCooldown = .55;
+    state.battery = Math.max(0, state.battery - 2.5);
+    showToast("STATIC OBSTACLE · STEER AROUND");
+    for (let count = 0; count < 5; count++) addParticle(state.x, state.y, "#f09a72");
   }
 
   function update(delta) {
     if (!state.started || state.paused || state.ended) return;
+    state.collisionCooldown = Math.max(0, state.collisionCooldown - delta);
     state.time = Math.max(0, state.time - delta);
     if (state.time <= 0) { finish(false); return; }
     const boost = (keys.has("shift") || heldPointers.has("boost")) && state.battery > 1;
@@ -193,10 +212,10 @@
     const speed = Math.hypot(state.vx, state.vy);
     if (speed > maxSpeed) { state.vx = state.vx / speed * maxSpeed; state.vy = state.vy / speed * maxSpeed; }
     const nextX = state.x + state.vx * delta;
-    if (collides(nextX, state.y)) { state.vx *= -.22; state.battery = Math.max(0, state.battery - 1.3); addParticle(state.x, state.y, "#e36142"); }
+    if (collides(nextX, state.y)) { state.vx *= -.22; reportCollision(); }
     else state.x = nextX;
     const nextY = state.y + state.vy * delta;
-    if (collides(state.x, nextY)) { state.vy *= -.22; state.battery = Math.max(0, state.battery - 1.3); addParticle(state.x, state.y, "#e36142"); }
+    if (collides(state.x, nextY)) { state.vy *= -.22; reportCollision(); }
     else state.y = nextY;
     const currentSpeed = Math.hypot(state.vx, state.vy);
     if (currentSpeed > 8) state.heading = (Math.atan2(state.vy, state.vx) * 180 / Math.PI + 90 + 360) % 360;
@@ -250,6 +269,7 @@
     drawGround();
     drawRoads();
     drawLots();
+    drawStaticObstacles();
     drawRoute();
     drawPads();
     drawBuildings();
@@ -382,6 +402,16 @@
       context.setLineDash(active ? [3, 4] : [2, 5]);
       context.beginPath(); context.arc(position[0], position[1], 23, 0, Math.PI * 2); context.stroke();
       context.setLineDash([]);
+      if (position === drop) {
+        context.strokeStyle = tone;
+        context.lineWidth = active ? 2 : 1;
+        roundRect(context, position[0] - 9, position[1] - 7, 18, 14, 2);
+        context.stroke();
+        context.fillStyle = tone;
+        context.font = "600 9px 'DM Mono', monospace";
+        context.textAlign = "center";
+        context.fillText("H", position[0], position[1] + 3);
+      }
       context.fillStyle = tone;
       context.beginPath(); context.arc(position[0], position[1], 4, 0, Math.PI * 2); context.fill();
       context.fillStyle = "#f0f3db";
@@ -389,10 +419,33 @@
       context.textAlign = "center";
       context.shadowColor = tone;
       context.shadowBlur = 7;
-      context.fillText(active ? state.carrying ? "DELIVER" : "COLLECT" : "PAD", position[0], position[1] + 39);
+      context.fillText(active ? state.carrying ? "DESTINATION" : "COLLECT" : position === drop ? "DROP ZONE" : "PICKUP PAD", position[0], position[1] + 39);
       context.shadowBlur = 0;
       context.restore();
     }
+  }
+
+  function drawStaticObstacles() {
+    staticObstacles.forEach((obstacle) => {
+      context.save();
+      context.globalAlpha = .18;
+      context.fillStyle = obstacle.tone;
+      context.beginPath(); context.arc(obstacle.x, obstacle.y, 22, 0, Math.PI * 2); context.fill();
+      context.globalAlpha = .9;
+      context.strokeStyle = obstacle.tone;
+      context.lineWidth = 1;
+      context.setLineDash([2, 3]);
+      context.beginPath(); context.arc(obstacle.x, obstacle.y, 15, 0, Math.PI * 2); context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = "#172a2c";
+      context.beginPath(); context.arc(obstacle.x, obstacle.y, 7, 0, Math.PI * 2); context.fill();
+      context.strokeStyle = obstacle.tone;
+      context.lineWidth = 1.5;
+      context.beginPath(); context.arc(obstacle.x, obstacle.y, 7, 0, Math.PI * 2); context.stroke();
+      context.fillStyle = obstacle.tone;
+      context.beginPath(); context.moveTo(obstacle.x, obstacle.y - 5); context.lineTo(obstacle.x + 4, obstacle.y + 3); context.lineTo(obstacle.x - 4, obstacle.y + 3); context.closePath(); context.fill();
+      context.restore();
+    });
   }
 
   function drawBuildings() {
